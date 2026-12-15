@@ -1,54 +1,102 @@
 {
-  "miden": "0.17",
-  "toolchain": "0.17.0",
+  "miden": "0.19",
+  "toolchain": "0.19.0",
+  "contract_toolchain": "0.17.0",
   "contract_sdk": "0.15.0",
   "compiler": "0.11.0",
-  "protocol": "0.17.1",
-  "rust_client": "0.17.2",
-  "vm": "0.35.0",
+  "protocol": "0.19.0",
+  "rust_client": "0.19.1",
+  "node": "0.18.4",
+  "vm": "0.36.7",
   "package_format": "7.0.0",
-  "knowledge_baseline": "4c0951c",
-  "migration_source": "https://github.com/0xMiden/docs/pull/375",
+  "knowledge_baseline": "7b8d11034b90d7c5f392940826fc9b8eaf445694",
+  "migration_source": "https://github.com/0xMiden/rust-sdk/blob/v0.19.1/CHANGELOG.md",
+  "protocol_source": "https://github.com/0xMiden/protocol/tree/7f98a1cd1969cbeadbf843a6adac809905fa436e",
+  "toolchain_source": "https://github.com/0xMiden/midenup/blob/717d375ffdd3ae6786245feb799f36ec8f1baa0e/manifest/v3/manifest.json",
+  "web_source": "https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1",
   "docs": {
-    "version": "0.17",
+    "version": "0.19",
     "channel": "stable",
-    "source": "https://github.com/0xMiden/docs/pull/378",
-    "snapshot_commit": "629509d544c8d4015318ece0da20051736959a47",
-    "public_url": "https://docs.miden.xyz/",
-    "note": "Newest stable docs use the root path; current/Next is unstable. This declaration does not verify a live deployment."
+    "status": "pending",
+    "source": null,
+    "snapshot_commit": null,
+    "last_published": {
+      "version": "0.17",
+      "channel": "stable",
+      "source": "https://github.com/0xMiden/docs/pull/378",
+      "snapshot_commit": "629509d544c8d4015318ece0da20051736959a47",
+      "public_url": "https://docs.miden.xyz/",
+      "note": "Newest stable docs use the root path; current/Next is unstable. This declaration does not verify a live deployment."
+    }
   },
   "web_packages": {
     "@miden-sdk/miden-sdk": {
-      "version": "0.17.1",
+      "version": "0.19.1",
       "context": {
-        "AGENTS.md": "056e5540c3b10216de48c7923ee2aa0e5ba94bd979fa7e937eba2831d11d099a",
-        "skills/chain-anchored-execution/SKILL.md": "96c458f9962806df683dadbe96d15069c0f0bed1412a4152834fd6eaecf4bd33",
-        "skills/frontend-pitfalls/SKILL.md": "b5b7eee1e23143175123e29bc0fd84b20fa0ec011377970baefd24b1fb3a097c",
-        "skills/frontend-source-guide/SKILL.md": "90d50c0ae69eba8b91b2436d6772d09826c78fd8cc58d1c53716ae4b5ebf18f6",
-        "skills/observability/SKILL.md": "56a2434bd203ce29db6e240bd64651f025c57d9912c8ce80412cc3b60a5b41c5",
-        "skills/signer-integration/SKILL.md": "7532436c9e064f4786f994b6a6a66d6a8d8000801f2b2f9bca11eff9ca00ac67",
-        "skills/web-client-usage/SKILL.md": "3f8a9e3ada80787f9dcf636f7987624911d053d5fa65b2cc68f6954ed156ce1c"
+        "AGENTS.md": "d92e0bed178a5b110a1bf952a03dbc055f289d4bcf985b35ee31b6c246e72d20",
+        "skills/chain-anchored-execution/SKILL.md": "66cd3c6c71e3faab84a09c42ebdde7de65c6372a6313f4e544ba52df28b5de20",
+        "skills/frontend-pitfalls/SKILL.md": "01f0de4263cf2d486d46386465ae74704a213820e56fa9add5a105919562e66a",
+        "skills/frontend-source-guide/SKILL.md": "7ce2d4d8bfbafc91e9c4dfcdf4dca4fb5692c1cba37c637e9d83a1085d6546ff",
+        "skills/observability/SKILL.md": "9b180c3535e18187d6dfac65ef02c0be22793535761ea44ca145cf5c57ae930c",
+        "skills/signer-integration/SKILL.md": "f4795c6f3c84b494c632ab5c56b2cbbc7425f21587578ff6bf7e002d12256d66",
+        "skills/web-client-usage/SKILL.md": "2892560619d6ac1f1fb7fd616adeced73f6e4cee97524df8e26a8ae5ba5c1554"
       }
     },
     "@miden-sdk/react": {
-      "version": "0.17.0",
+      "version": "0.19.1",
       "context": {
-        "AGENTS.md": "857e248b9699db4f3000e8435976ca0c2d85c2513da4e92be7f8c1383b3fac0b",
-        "skills/react-sdk-patterns/SKILL.md": "f19cbc4dd5d76ac964ae70bed929b25a17e7629279fdd57afd7a942dd26dda4f",
-        "skills/testing-patterns/SKILL.md": "fed5b95672aea7d6a8b2750f58bd62c54a56b36f1d3dd297f72128fb2126fc04"
+        "AGENTS.md": "3b66ff039f7573d839a40c455473cf15a02292915597baa57c623e2d2993d9f5",
+        "skills/react-sdk-patterns/SKILL.md": "9d95917cda40ecbb89771b650ead64738444e123c54371e2977cabff91616cd6",
+        "skills/testing-patterns/SKILL.md": "b90b87d1726d50f4855e22ddab834da55b8f4d6d37841dc83844e4e4c827e409"
       }
     },
     "@miden-sdk/vite-plugin": {
-      "version": "0.17.0",
+      "version": "0.19.1",
       "context": {
         "AGENTS.md": "efa6b18a3a264135fe6668cffe8843ad61fa56e525a03862228e6b71e107b32a",
-        "skills/vite-wasm-setup/SKILL.md": "62ebd1effc79df2444cc21ccd54bc4dacedbd9d619508a9300fbef00447c1c5f"
+        "skills/vite-wasm-setup/SKILL.md": "4479442eaee4139cdee260a71f8c27eb76edfa7d1499fe5ae79bac42bc794b2a"
       }
     },
     "@miden-sdk/create": {
-      "version": "0.17.0",
+      "version": "0.19.1",
       "context": {
-        "AGENTS.md": "5e42555d0f00889d2a3f94d5f6ed36db3cb313926b86e067e90121d7ddbd755d"
+        "AGENTS.md": "957498e9bed5ac4b6595e9b29951fd6bc4c8bf0fb9dde7c88b8b50eca51693fd"
+      }
+    },
+    "@miden-sdk/miden-wallet-adapter": {
+      "version": "0.19.1",
+      "optional": true,
+      "context": {
+        "AGENTS.md": "9648b29ce9d069917654f81d0f9764cea712df4a2291dcdddc06662314ffa30d"
+      }
+    },
+    "@miden-sdk/miden-wallet-adapter-base": {
+      "version": "0.19.1",
+      "optional": true,
+      "context": {
+        "AGENTS.md": "b7139d27721d807bbe9681dfbff3ac7f5da34d5639622d54a42c610d7831cef2",
+        "skills/wallet-adapter-integration/SKILL.md": "533ceb0c3932b1f58c4a9a27236ba76add790152e4688c09005f0751350bb4ff"
+      }
+    },
+    "@miden-sdk/miden-wallet-adapter-miden": {
+      "version": "0.19.1",
+      "optional": true,
+      "context": {
+        "AGENTS.md": "4d31d7ac1f6f397a2f417f72bac87ef243b2de3fa5aebcc1f98b29d6273b276c"
+      }
+    },
+    "@miden-sdk/miden-wallet-adapter-react": {
+      "version": "0.19.1",
+      "optional": true,
+      "context": {
+        "AGENTS.md": "e7c81ad17af598e1a4a365c2b7b50dcc279be12ddb9cbff9e7f01caa19d04e8f"
+      }
+    },
+    "@miden-sdk/miden-wallet-adapter-reactui": {
+      "version": "0.19.1",
+      "optional": true,
+      "context": {
+        "AGENTS.md": "8f14f82e37a8a8f74097488cf4c4a45bc3668e7738c3e5d867879b0b222102a7"
       }
     }
   }

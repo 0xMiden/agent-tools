@@ -22,12 +22,22 @@ def digest(data):
 
 def catalog():
     release = json.loads((ROOT / 'release.json').read_text())
-    required = ('miden', 'toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'vm', 'package_format', 'knowledge_baseline', 'migration_source')
+    required = ('miden', 'toolchain', 'contract_toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'node', 'vm', 'package_format', 'knowledge_baseline', 'migration_source')
     if not isinstance(release, dict) or any(not isinstance(release.get(key), str) or not release[key].strip() for key in required):
         raise ValueError('Invalid release.json: required release versions and source identifiers must be nonempty strings.')
     docs = release.get('docs')
-    if not isinstance(docs, dict) or docs.get('version') != release['miden'] or docs.get('channel') != 'stable' or not docs.get('source'):
-        raise ValueError('Invalid release.json docs: declare the matching stable release and its reviewed source.')
+    if not isinstance(docs, dict) or docs.get('version') != release['miden'] or docs.get('channel') != 'stable':
+        raise ValueError('Invalid release.json docs: declare the matching stable release target.')
+    if docs.get('status') == 'pending':
+        published = docs.get('last_published')
+        if (docs.get('source') is not None or docs.get('snapshot_commit') is not None
+                or not isinstance(published, dict) or not published.get('version')
+                or published['version'] == docs['version'] or published.get('channel') != 'stable'
+                or not published.get('source') or not re.fullmatch('[0-9a-f]{40}', str(published.get('snapshot_commit', '')))):
+            raise ValueError('Invalid release.json docs: keep the last published stable snapshot separate from the pending target.')
+    elif (docs.get('status') != 'published' or not docs.get('source')
+          or not re.fullmatch('[0-9a-f]{40}', str(docs.get('snapshot_commit', '')))):
+        raise ValueError('Invalid release.json docs: declare the reviewed source and published snapshot SHA.')
     web = release.get('web_packages')
     if not isinstance(web, dict) or not web:
         raise ValueError('Invalid release.json web_packages: record tested published versions and context hashes.')
@@ -95,15 +105,20 @@ def selected(data, names, commands):
 
 def context(data, entries, agent):
     release = data['release']
+    docs = release['docs']
+    docs_target = f"Documentation target: {docs['version']} {docs['channel']}."
+    if docs.get('status') == 'pending':
+        docs_target += f" Publication pending. Last published stable docs: {docs['last_published']['version']}."
     lines = [START, '## Miden agent context',
-             f"Knowledge target: Miden {release['miden']}; guest SDK {release['contract_sdk']}; "
-             f"compiler {release['compiler']}; protocol {release['protocol']}; Rust client {release['rust_client']}; VM {release['vm']}.",
+             f"Knowledge target: Miden {release['miden']} with protocol {release['protocol']}, Rust client {release['rust_client']}, node {release['node']} and VM {release['vm']}.",
+             f"Use channel {release['contract_toolchain']} for contracts (guest SDK {release['contract_sdk']}, compiler {release['compiler']}). "
+             f"The client and network channel target is {release['toolchain']}. Check packages in MockChain.",
              'Confirm Cargo.lock and installed tools match before using these APIs. Preserve lockfiles; rebuild incompatible artifacts.',
              'Read rust-sdk-source-guide for release sources, rust-sdk-pitfalls before contract edits, and rust-sdk-testing-patterns for MockChain tests.',
              'MockChain success does not verify RPC, proving services, submission, or inclusion. Use local-node-validation only with explicitly disposable test state.',
              'These are knowledge prompts, not executable tools or permission grants. Inspect requested effects; protect keys and stores; report tested and untested steps separately.',
              'Web/React context belongs to installed @miden-sdk packages; do not substitute these Rust/MASM skills for their API documentation.',
-             f"Documentation target: {release['docs']['version']} {release['docs']['channel']}; current/Next is unstable. Use installed package context for Web/React APIs.",
+             docs_target + ' The current/Next channel is unstable. Use installed package context for Web/React APIs.',
              'Installed skill index:']
     for item in entries:
         if item['kind'] == 'skill':
@@ -215,6 +230,22 @@ def read_required(path, label):
     return path.read_text()
 
 
+def locked_rust_versions(path, expected, release):
+    packages = tomllib.loads(read_required(path, 'Cargo.lock')).get('package', [])
+    if not isinstance(packages, list) or any(not isinstance(pkg, dict) or not isinstance(pkg.get('name'), str) for pkg in packages):
+        raise ValueError(f'Invalid package list in {path}.')
+    versions = {}
+    for package in packages:
+        name = package.get('name')
+        if name not in expected:
+            continue
+        wanted = release[expected[name]]
+        if package.get('version') != wanted:
+            raise ValueError(f'Cargo version mismatch for {name} in {path}. Expected {wanted}. Check the lockfile before building.')
+        versions[name] = package['version']
+    return versions
+
+
 def locked_web_versions(project, names):
     lock = project / 'npm-shrinkwrap.json'
     if not lock.exists():
@@ -255,25 +286,33 @@ def check_consumer(project, data, profile, docs_version, docs_channel, agent='co
     result = {'schema_version': 1, 'valid': True, 'profile': profile, 'agent': agent, 'docs': docs, 'docs_live_verified': False,
               'scope': 'read-only consumer versions and context; no compiler, browser, RPC, or transaction execution'}
     if profile == 'rust':
-        text = read_required(project / 'Cargo.lock', 'Cargo.lock')
-        expected = {'miden': 'contract_sdk', 'miden-sdk-build-script-support': 'contract_sdk',
-                    'miden-client': 'rust_client', 'miden-client-sqlite-store': 'rust_client',
+        guest = {'miden': 'contract_sdk', 'miden-sdk-build-script-support': 'contract_sdk',
+                 'midenc': 'compiler', 'cargo-miden': 'compiler'}
+        expected = {**guest, 'miden-client': 'rust_client', 'miden-client-sqlite-store': 'rust_client',
+                    'miden-client-proto': 'rust_client', 'miden-client-cli': 'rust_client',
+                    'miden-node-proto-build': 'node',
                     'miden-protocol': 'protocol', 'miden-standards': 'protocol', 'miden-testing': 'protocol',
                     'miden-core': 'vm', 'miden-assembly': 'vm', 'miden-mast-package': 'vm'}
-        versions = {}
-        for block in text.split('[[package]]')[1:]:
-            name = re.search(r'^name = "([^"]+)"$', block, re.M)
-            version = re.search(r'^version = "([^"]+)"$', block, re.M)
-            if name and name[1] in expected:
-                if not version or version[1] != release[expected[name[1]]]:
-                    raise ValueError(f'Cargo version mismatch for {name[1]}; expected {release[expected[name[1]]]}. Do not auto-bump; use matching validated context.')
-                versions[name[1]] = version[1]
+        versions = locked_rust_versions(project / 'Cargo.lock', expected, release)
         if not {'miden-protocol', 'miden-core'} <= versions.keys() or not {'miden', 'miden-client'} & versions.keys():
             raise ValueError('Cargo.lock lacks a complete Miden guest/host, protocol and VM tuple. Generate it with the project package manager.')
+        # Contract workspaces resolve their own protocol and VM through the guest SDK.
+        for lock in sorted(project.glob('contracts/*/Cargo.lock')):
+            versions.update(locked_rust_versions(lock, guest, release))
         toolchain = tomllib.loads(read_required(project / 'miden-toolchain.toml', 'miden-toolchain.toml')).get('toolchain', {})
-        channel = toolchain.get('channel') if isinstance(toolchain, dict) else None
-        if channel != release['toolchain']:
-            raise ValueError(f'Miden toolchain channel mismatch; expected {release["toolchain"]}. Inspect the project pin before building.')
+        components = toolchain.get('components', []) if isinstance(toolchain, dict) else None
+        if not isinstance(components, list) or not all(isinstance(c, str) for c in components):
+            raise ValueError('Invalid toolchain components in miden-toolchain.toml.')
+        channel = toolchain.get('channel')
+        # Fresh project-template checkouts omit contract lockfiles.
+        rust_contracts = any(path.with_name('Cargo.toml').is_file()
+                             for path in project.glob('contracts/*/miden-project.toml'))
+        builds_contracts = (rust_contracts or not guest.keys().isdisjoint(versions)
+                            or 'midenc' in components or 'cargo-miden' in components)
+        target = 'contract_toolchain' if builds_contracts else 'toolchain'
+        if channel != release[target]:
+            purpose = 'contract compilation' if builds_contracts else 'client and network tools'
+            raise ValueError(f'Miden toolchain channel mismatch; expected {release[target]} for {purpose}. Inspect the project pin before building.')
         result.update(packages=versions, toolchain=channel, compiler_execution_verified=False)
         return result
     manifest = json.loads(read_required(project / 'package.json', 'package.json'))
@@ -286,13 +325,20 @@ def check_consumer(project, data, profile, docs_version, docs_channel, agent='co
     guide_pointers = []
     for name, baseline in names.items():
         directory = project / 'node_modules' / name
+        # The umbrella wallet adapter pulls in other adapters transitively.
+        indirect = baseline.get('optional') and name not in declarations
+        if indirect and locks[name] is None and not directory.exists():
+            continue
         installed = json.loads(read_required(directory / 'package.json', name + ' installed package'))
         if installed.get('name') != name or installed.get('version') != baseline['version']:
             raise ValueError(f'Installed version mismatch for {name}; expected tested {baseline["version"]}. Restore the lockfile installation; no automatic patch bump.')
         if locks[name] != baseline['version']:
             raise ValueError(f'Lock version mismatch for {name}; expected tested {baseline["version"]}, got {locks[name]}. Install from the validated project lock.')
-        if declarations.get(name) != baseline['version']:
+        if not indirect and declarations.get(name) != baseline['version']:
             raise ValueError(f'package.json must pin tested {name}@{baseline["version"]}; got {declarations.get(name)}. Keep consumer pins and context in agreement.')
+        for dependency in installed.get('dependencies', {}):
+            if dependency in names and locks[dependency] is None:
+                raise ValueError(f'Missing lock entry for {dependency} required by {name}. Restore the locked dependencies.')
         hashes = {}
         has_skills = False
         for relative, expected_hash in baseline['context'].items():
@@ -341,7 +387,7 @@ def main():
     consumer.add_argument('--project', required=True)
     consumer.add_argument('--profile', choices=['web', 'rust'], required=True)
     consumer.add_argument('--agent', choices=AGENTS, default='codex', help='Agent whose root context import is checked')
-    consumer.add_argument('--docs-version', required=True, help='Explicit documentation release, e.g. 0.17')
+    consumer.add_argument('--docs-version', required=True, help='Explicit documentation target, e.g. 0.19')
     consumer.add_argument('--docs-channel', choices=['stable', 'current'], required=True)
     args = parser.parse_args()
     try:

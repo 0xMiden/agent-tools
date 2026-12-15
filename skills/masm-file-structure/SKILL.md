@@ -17,7 +17,7 @@ MASM files must follow a fixed section order. Use section headers with the long 
 1. **Imports** – `use` statements only; no section header
 2. **Type aliases** – `type` definitions
 3. **Constants** – see the masm-constants skill for organization (non-error constants first, then errors)
-4. **Public interface** – `pub proc` procedures that form the module API
+4. **Public interface** – `pub proc` procedures that form the module API and `pub(package) proc` procedures shared within the package
 5. **Helper procedures** – `proc` (non-pub) procedures used internally
 
 ## Example Structure
@@ -90,8 +90,8 @@ end
 - **Imports**: One `use` per line; group by module. No blank lines between imports.
 - **Type aliases**: Define shared types (e.g. `DoubleWord`, `MemoryAddress`) before constants or procedures.
 - **Constants**: Follow the masm-constants skill.
-- **Public interface**: Only `pub proc`; these are the module’s API. Order by importance or call flow.
-- **Helper procedures**: Non-pub procedures that support the public interface. May include `pub proc` helpers (e.g. `get_leaf_value`) if they are used internally or re-exported, or used for unit tests.
+- **Public interface**: Order procedures by importance or call flow. In VM 0.36, `pub(package)` makes an item accessible across modules without automatically exporting it from the package. A `pub(package) mod` also keeps its subtree out of automatic exports.
+- **Helper procedures**: Use `proc` for private helpers. A visible private item or import alias can be re-exported explicitly with `pub use {helper as exposed} from self`. Use `pub(package) use` for a package-only alias. See the [VM visibility rules](https://github.com/0xMiden/miden-vm/blob/v0.36.7/docs/src/user_docs/assembly/code_organization.md).
 
 ## When Sections Are Omitted
 

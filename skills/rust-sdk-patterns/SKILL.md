@@ -1,12 +1,15 @@
 ---
 name: rust-sdk-patterns
-description: Complete guide to writing Miden smart contracts with the Rust SDK. Covers the three-part #[component_storage]/#[component] account-component pattern, the #[account_procedure] interface marker, #[note]/#[note_script] notes, #[tx_script] scripts, the #[account(...)] wrapper and its generated traits, storage patterns, native functions, asset handling, cross-component calls, P2ID note creation, and asset receiving via component methods. Use when writing, editing, or reviewing Miden Rust contract code.
+description: Complete guide to writing Miden smart contracts with the Rust SDK. Covers the three-part `#[component_storage]`/`#[component]` account-component pattern, the `#[account_procedure]` interface marker, `#[note]`/`#[note_script]` notes, `#[tx_script]` scripts, the `#[account(...)]` wrapper and its generated traits, storage patterns, native functions, asset handling, cross-component calls, P2ID note creation, and asset receiving via component methods. Use when writing, editing, or reviewing Miden Rust contract code.
 ---
 
 # Miden Rust SDK Patterns
 
-Targets contract SDK `miden` 0.15.0 and `cargo-miden` / `midenc` 0.11.0 for Miden v0.17.
-See `rust-sdk-source-guide` for the compatible host dependencies and tagged sources.
+These guest examples use `miden` 0.15.0 and `cargo-miden` / `midenc` 0.11.0.
+Use channel 0.17.0 in `miden-toolchain.toml` for both tools. The released compiler
+locks protocol 0.17.0 and VM 0.35.0. Build separately and check loading,
+linking and execution with the v0.19 host in MockChain. See
+`rust-sdk-source-guide` for the exact sources.
 
 ## Three Contract Types
 

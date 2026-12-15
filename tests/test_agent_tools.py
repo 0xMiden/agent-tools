@@ -26,7 +26,12 @@ class InstallerJourney(JourneyFixture, unittest.TestCase):
         result = self.run_cli('list')
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
-        self.assertEqual(data['release']['protocol'], '0.17.1')
+        self.assertEqual(data['release']['toolchain'], '0.19.0')
+        self.assertEqual(data['release']['contract_toolchain'], '0.17.0')
+        self.assertEqual(data['release']['protocol'], '0.19.0')
+        self.assertEqual(data['release']['rust_client'], '0.19.1')
+        self.assertEqual(data['release']['node'], '0.18.4')
+        self.assertEqual(data['release']['vm'], '0.36.7')
         self.assertTrue(any(x['name'] == 'miden-concepts' and x['kind'] == 'skill' for x in data['entries']))
         self.assertTrue(all(x['effect'] == 'prompt' for x in data['entries']))
 
@@ -44,6 +49,8 @@ class InstallerJourney(JourneyFixture, unittest.TestCase):
         skill = self.project / '.agents/skills/miden-concepts/SKILL.md'
         self.assertEqual(skill.read_bytes(), (ROOT / 'skills/miden-concepts/SKILL.md').read_bytes())
         self.assertTrue(agents.read_text().startswith('Project rules: keep this.\n'))
+        self.assertIn('Documentation target: 0.19 stable.', agents.read_text())
+        self.assertIn('channel 0.17.0 for contracts', agents.read_text())
         before = agents.read_bytes()
         second = self.install('--apply')
         self.assertEqual(second.returncode, 0, second.stderr)

@@ -5,8 +5,8 @@ description: Guide to testing Miden smart contracts with MockChain. Covers test 
 
 # Miden Testing Patterns (MockChain)
 
-These patterns target stable `miden-protocol` / `miden-standards` / `miden-testing` 0.17.1
-with `miden-client` 0.17.2 and VM/package crates 0.35.0. See `rust-sdk-source-guide` for the
+These patterns target stable `miden-protocol` / `miden-standards` / `miden-testing` 0.19.0
+with `miden-client` 0.19.1 and VM/package crates 0.36.7. See `rust-sdk-source-guide` for the
 contract toolchain; the host and guest crates have different version numbers.
 
 `MockChain` and its builders live in `miden-testing`, which is also re-exported as
@@ -76,13 +76,16 @@ The 4th argument is `token_supply: Option<u64>` (an explicit `None` is treated a
 
 ### 4. Build Contracts
 
-Build contracts **out of process** with the `cargo miden build` CLI and load the resulting `.masp`
-package in the test. This keeps contract compilation separate from the test binary's client
-dependencies. Use SDK 0.15.0 and `cargo-miden` 0.11.0 for the guest build, with VM/package
-crates 0.35.0 on the host. Do not add the compiler to the integration crate's dependency graph.
+Keep contract compilation **out of process**. For the Rust guest examples,
+`cargo miden build` uses SDK 0.15.0 and compiler 0.11.0, which link against the
+earlier protocol 0.17 and VM 0.35 line. Select channel 0.17.0 for the compiler
+in `miden-toolchain.toml` and keep its dependencies out of the integration crate.
 
-Package artefacts: the extension is `.masp` (`Package::EXTENSION`), magic `MASP\0`, package format
-version `[7, 0, 0]`, MAST wire version `[0, 0, 4]`. There is no `.masl`. Rebuild every package after upgrading from v0.16; old package bytes are incompatible.
+The VM 0.36.7 host reads `.masp` packages (`MASP\0`, format `[7, 0, 0]`,
+MAST wire `[0, 0, 4]`). Debug info is now v4. Load the actual bytes with
+`Package::read_from_bytes`, check any debug section with `package.debug_info()?`
+and exercise the component or script in MockChain. A matching header alone
+cannot establish that all dependencies link or the transaction executes.
 
 ### 5. Create Account with Storage
 
@@ -361,6 +364,16 @@ transaction will be included in.
 > `tx::get_reference_block_number()` returns a **`BlockNumber`**, not a `Felt`. Compare it directly against
 > another `BlockNumber`; convert a felt read out of note storage with `BlockNumber::try_from(felt)`.
 
+### Validator rotation and quorum
+
+Use `mock_chain.prove_next_block_with_validator_config_rotation(new_signers)?`
+followed by `prove_next_block()?` to cross a validator change. The old set
+signs the rotation block. The new set signs its successor. Check both headers
+against the respective parent configurations. The builder sets genesis quorum
+to the number of keys, so this test alone does not cover a partial quorum.
+For that case test `BlockSignatures::verify_against` with a lower quorum and
+check rejection below it. See the [protocol tests](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/src/block/block_signatures.rs).
+
 ## Asset-Bearing Note Example
 
 1. Create a `FungibleAsset` from a faucet ID and amount, e.g. `FungibleAsset::new(faucet.id(), 50)?`
@@ -377,10 +390,10 @@ The faucet must be set up first (see Step 3) and the sender wallet must hold suf
 ## Key Dependencies
 
 ```toml
-miden-client    = "0.17.2"   # with features = ["testing"] for miden_client::testing
-miden-protocol  = "0.17.1"
-miden-standards = "0.17.1"
-miden-testing   = "0.17.1"
+miden-client    = "0.19.1"   # with features = ["testing"] for miden_client::testing
+miden-protocol  = "0.19.0"
+miden-standards = "0.19.0"
+miden-testing   = "0.19.0"
 rand            = "0.10"    # StdRng / SeedableRng
 ```
 
