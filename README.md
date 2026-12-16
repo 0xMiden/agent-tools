@@ -15,7 +15,7 @@ upstream lockfiles and package compatibility.
 
 | Layer | Reference version |
 |---|---|
-| [midenup client and network channel](https://github.com/0xMiden/midenup/pull/347) | `0.19.0` |
+| Planned midenup client and network channel | `0.19.0` (unpublished) |
 | Contract build channel in `miden-toolchain.toml` | `0.17.0` |
 | [Protocol, standards, testing](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | `0.19.0` |
 | [Rust client, SQLite store and CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
@@ -24,10 +24,10 @@ upstream lockfiles and package compatibility.
 | [Web SDK, React, wallet adapters, Vite plugin and initializer](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | `0.19.1` |
 | Guest Rust SDK and compiler examples | `0.15.0` and `0.11.0` |
 
-Check the [published midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
-before installing. The `0.19.0` channel definition pins client `0.19.0` and
-omits `midenc` and `cargo-miden`. Build contracts with both tools at `0.11.0`
-from channel `0.17.0`. Keep the host on the versions above.
+On 16 December 2026, the [published midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
+listed channels through `0.18.0`. Check availability before installing.
+Build contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
+Keep the host on the released crate versions above.
 Rebuild and test contracts on the target host even though the package format
 remains `7.0.0`. See [rust-client-patterns](skills/rust-client-patterns/SKILL.md)
 for store compatibility, validator changes and multisig fees.
@@ -489,6 +489,9 @@ python3 scripts/agent_tools.py check-consumer --project /path/to/rust-project \
 The Web profile requires the core SDK, React, Vite plugin and initializer at
 `0.19.1`. It checks wallet adapters when present, including the dependencies
 of `@miden-sdk/miden-wallet-adapter`. Direct dependencies must have exact pins.
+`optionalDependencies` overrides matching `dependencies` entries. The check
+requires installed context for a declared adapter, so an install that omits
+optional packages fails if a declared adapter is absent.
 Installed versions must match npm v2/v3 or Yarn v1 locks. The checker hashes
 installed guides and skills against the published context recorded in `release.json`, then checks
 copied skill bytes, root package-guide pointers, and the `prepare` declaration.
@@ -499,13 +502,21 @@ versions or package-manager formats require separate validation, not an automati
 version bump or a claim that they are incompatible with Miden.
 
 The Rust profile checks the root `Cargo.lock` against the host versions.
-It checks guest dependencies in `contracts/*/Cargo.lock` separately. In a
-fresh `project-template` checkout, the paired `Cargo.toml` and `miden-project.toml`
-files identify Rust contracts before Cargo generates their locks. The checker
-requires the contract channel even then. Run it again after building to verify
-the resolved guest versions. Client-only projects use the network channel.
-The check does not execute the compiler or verify installed tools, packages,
-stores or networks.
+In `project-template`, each `contracts/*` directory with both `Cargo.toml` and
+`miden-project.toml` uses its nearest `miden-toolchain.toml`, searching up to
+the project root. Each existing guest lock must contain the checked crates
+declared in that contract's `[dependencies]` and `[build-dependencies]`.
+Fresh contracts without locks appear in `unverified_contracts`. Run the check
+again after building to verify resolved versions.
+
+Client-only projects and explicit client or network components in the root
+toolchain use the planned network channel target. A Rust client library in the
+host lock alone does not require a separate network toolchain for a contract
+project. The checker compares channel declarations offline. During a build,
+[`MIDENUP_TOOLCHAIN`](https://github.com/0xMiden/midenup/blob/v1.3.0/src/toolchain.rs#L302-L324)
+can override the nearest `miden-toolchain.toml`. The checker does not resolve
+Cargo dependencies, verify channel availability or installed components, run
+the compiler, or test stores or networks.
 
 The checker requires the stable `0.19` documentation target and rejects
 `current`/Next. While publication is pending, `release.json` keeps the last

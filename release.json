@@ -1,6 +1,7 @@
 {
   "miden": "0.19",
   "toolchain": "0.19.0",
+  "toolchain_status": "unpublished",
   "contract_toolchain": "0.17.0",
   "contract_sdk": "0.15.0",
   "compiler": "0.11.0",
@@ -12,7 +13,7 @@
   "knowledge_baseline": "7b8d11034b90d7c5f392940826fc9b8eaf445694",
   "migration_source": "https://github.com/0xMiden/rust-sdk/blob/v0.19.1/CHANGELOG.md",
   "protocol_source": "https://github.com/0xMiden/protocol/tree/7f98a1cd1969cbeadbf843a6adac809905fa436e",
-  "toolchain_source": "https://github.com/0xMiden/midenup/blob/717d375ffdd3ae6786245feb799f36ec8f1baa0e/manifest/v3/manifest.json",
+  "toolchain_source": "https://0xmiden.github.io/midenup/v3/manifest.json",
   "web_source": "https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1",
   "docs": {
     "version": "0.19",

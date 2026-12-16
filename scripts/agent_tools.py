@@ -22,7 +22,7 @@ def digest(data):
 
 def catalog():
     release = json.loads((ROOT / 'release.json').read_text())
-    required = ('miden', 'toolchain', 'contract_toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'node', 'vm', 'package_format', 'knowledge_baseline', 'migration_source')
+    required = ('miden', 'toolchain', 'toolchain_status', 'contract_toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'node', 'vm', 'package_format', 'knowledge_baseline', 'migration_source')
     if not isinstance(release, dict) or any(not isinstance(release.get(key), str) or not release[key].strip() for key in required):
         raise ValueError('Invalid release.json: required release versions and source identifiers must be nonempty strings.')
     docs = release.get('docs')
@@ -112,7 +112,7 @@ def context(data, entries, agent):
     lines = [START, '## Miden agent context',
              f"Knowledge target: Miden {release['miden']} with protocol {release['protocol']}, Rust client {release['rust_client']}, node {release['node']} and VM {release['vm']}.",
              f"Use channel {release['contract_toolchain']} for contracts (guest SDK {release['contract_sdk']}, compiler {release['compiler']}). "
-             f"The client and network channel target is {release['toolchain']}. Check packages in MockChain.",
+             f"Client and network channel target: {release['toolchain']} ({release['toolchain_status']}). Check the published manifest before installation. Test packages in MockChain.",
              'Confirm Cargo.lock and installed tools match before using these APIs. Preserve lockfiles; rebuild incompatible artifacts.',
              'Read rust-sdk-source-guide for release sources, rust-sdk-pitfalls before contract edits, and rust-sdk-testing-patterns for MockChain tests.',
              'MockChain success does not verify RPC, proving services, submission, or inclusion. Use local-node-validation only with explicitly disposable test state.',
@@ -246,6 +246,37 @@ def locked_rust_versions(path, expected, release):
     return versions
 
 
+def guest_dependencies(manifest):
+    cargo = tomllib.loads(manifest.read_text())
+    return {spec.get('package', name) if isinstance(spec, dict) else name
+            for section in ('dependencies', 'build-dependencies')
+            for name, spec in cargo.get(section, {}).items()}
+
+
+def rust_toolchain(project, contracts, root_guest, release):
+    root = project / 'miden-toolchain.toml'
+    shared = project / 'contracts' / root.name
+    # midenup searches upwards from the build directory. Stop at the project boundary.
+    contract_pins = {next((p for p in (contract / root.name, shared) if p.exists()), root)
+                     for contract in contracts}
+    paths = contract_pins | {root} if not contract_pins or root.exists() else contract_pins
+    for path in sorted(paths):
+        toolchain = tomllib.loads(read_required(path, root.name)).get('toolchain', {})
+        components = toolchain.get('components', []) if isinstance(toolchain, dict) else None
+        if not isinstance(components, list) or not all(isinstance(c, str) for c in components):
+            raise ValueError(f'Invalid toolchain components in {path}.')
+        channel = toolchain.get('channel')
+        if not contracts and (root_guest or {'midenc', 'cargo-miden'}.intersection(components)):
+            contract_pins.add(root)
+        if path in contract_pins and channel != release['contract_toolchain']:
+            raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["contract_toolchain"]} for contract compilation.')
+        # A host library dependency alone does not request the network CLI.
+        network = {'client', 'node', 'remote-prover', 'validator'}.intersection(components)
+        if path == root and (not contract_pins or network) and channel != release['toolchain']:
+            raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["toolchain"]} for client and network tools ({release["toolchain_status"]} target).')
+    return release['contract_toolchain'] if contract_pins else release['toolchain']
+
+
 def locked_web_versions(project, names):
     lock = project / 'npm-shrinkwrap.json'
     if not lock.exists():
@@ -296,29 +327,32 @@ def check_consumer(project, data, profile, docs_version, docs_channel, agent='co
         versions = locked_rust_versions(project / 'Cargo.lock', expected, release)
         if not {'miden-protocol', 'miden-core'} <= versions.keys() or not {'miden', 'miden-client'} & versions.keys():
             raise ValueError('Cargo.lock lacks a complete Miden guest/host, protocol and VM tuple. Generate it with the project package manager.')
+        root_guest = not guest.keys().isdisjoint(versions)
+        # Fresh template contracts have both manifests but no lock until the first build.
+        contracts = {path.parent for path in project.glob('contracts/*/miden-project.toml')
+                     if path.with_name('Cargo.toml').is_file()}
         # Contract workspaces resolve their own protocol and VM through the guest SDK.
         for lock in sorted(project.glob('contracts/*/Cargo.lock')):
-            versions.update(locked_rust_versions(lock, guest, release))
-        toolchain = tomllib.loads(read_required(project / 'miden-toolchain.toml', 'miden-toolchain.toml')).get('toolchain', {})
-        components = toolchain.get('components', []) if isinstance(toolchain, dict) else None
-        if not isinstance(components, list) or not all(isinstance(c, str) for c in components):
-            raise ValueError('Invalid toolchain components in miden-toolchain.toml.')
-        channel = toolchain.get('channel')
-        # Fresh project-template checkouts omit contract lockfiles.
-        rust_contracts = any(path.with_name('Cargo.toml').is_file()
-                             for path in project.glob('contracts/*/miden-project.toml'))
-        builds_contracts = (rust_contracts or not guest.keys().isdisjoint(versions)
-                            or 'midenc' in components or 'cargo-miden' in components)
-        target = 'contract_toolchain' if builds_contracts else 'toolchain'
-        if channel != release[target]:
-            purpose = 'contract compilation' if builds_contracts else 'client and network tools'
-            raise ValueError(f'Miden toolchain channel mismatch; expected {release[target]} for {purpose}. Inspect the project pin before building.')
-        result.update(packages=versions, toolchain=channel, compiler_execution_verified=False)
+            locked = locked_rust_versions(lock, guest, release)
+            manifest = lock.with_name('Cargo.toml')
+            if manifest.is_file():
+                missing = (guest_dependencies(manifest) & guest.keys()) - locked.keys()
+                if missing:
+                    raise ValueError(f'{lock} lacks declared dependencies: {", ".join(sorted(missing))}. Rebuild this contract and check again.')
+            if locked:
+                contracts.add(lock.parent)
+            versions.update(locked)
+        channel = rust_toolchain(project, contracts, root_guest, release)
+        unverified = sorted(p.relative_to(project).as_posix() for p in contracts if not (p / 'Cargo.lock').is_file())
+        result.update(packages=versions, toolchain=channel, unverified_contracts=unverified,
+                      network_toolchain_target=release['toolchain'], network_toolchain_status=release['toolchain_status'],
+                      toolchain_components_verified=False, compiler_execution_verified=False)
         return result
     manifest = json.loads(read_required(project / 'package.json', 'package.json'))
     names = release['web_packages']
     locks = locked_web_versions(project, names)
-    declarations = {**manifest.get('dependencies', {}), **manifest.get('devDependencies', {})}
+    declarations = {**manifest.get('dependencies', {}), **manifest.get('devDependencies', {}),
+                    **manifest.get('optionalDependencies', {})}
     agents = read_required(project / 'AGENTS.md', 'AGENTS.md context')
     claude = read_required(project / 'CLAUDE.md', 'CLAUDE.md context import') if agent == 'claude' else ''
     packages = {}

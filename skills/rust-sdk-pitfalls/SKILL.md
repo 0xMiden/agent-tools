@@ -685,8 +685,10 @@ faucet_id_prefix]`. The actual SMT key is `AssetId::hash() -> AssetIdHash`.
 
 `AssetClass` is a *component of* `AssetId` — it distinguishes assets issued by the same
 faucet — not the asset id itself. Treating `AssetId` as the per-faucet class compiles and is
-silently wrong. The vault-key accessors are `Asset::id()` and `Asset::to_id_word()`, and the client
-re-exports both `AssetId` and `AssetClass` from `miden_client::asset`.
+silently wrong. The vault-key accessors are `Asset::id()` and `Asset::to_id_word()`.
+The [client](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/lib.rs#L192-L206)
+re-exports `miden_client::asset::AssetId`. Use `id.asset_class()` to read the class.
+For an explicit type, import [`miden_protocol::asset::AssetClass`](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/src/asset/mod.rs#L39).
 
 There is **no `AssetVaultKey` type** in either the protocol or the client — searching for one is a
 dead end, and a type of that name in your code or in generated bindings is stale. The vault-key type

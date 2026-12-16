@@ -22,6 +22,11 @@ PUBLISHED_DOCS = {
 }
 
 
+def write_lock(path, packages):
+    path.write_text(''.join(f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+                            for name, version in packages.items()))
+
+
 class ConsumerAcceptance(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -154,6 +159,30 @@ class ConsumerAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'must pin'):
             self.check()
 
+        # optionalDependencies overrides dependencies, even for an installed adapter.
+        del manifest['dependencies'][base]
+        for manager in ('npm', 'yarn'):
+            if manager == 'yarn':
+                lock.unlink()
+                (self.project / 'yarn.lock').write_text('# yarn lockfile v1\n' + ''.join(
+                    f'"{name}@0.19.1":\n  version "0.19.1"\n' for name in packages))
+            for direct_pin, optional_pin in [(None, '^0.19.1'), ('0.19.1', '^0.19.1'), ('^0.19.1', '0.19.1')]:
+                with self.subTest(manager=manager, direct=direct_pin, optional=optional_pin):
+                    manifest['dependencies'].pop(parent, None)
+                    if direct_pin:
+                        manifest['dependencies'][parent] = direct_pin
+                    manifest['optionalDependencies'] = {parent: optional_pin}
+                    direct.write_text(json.dumps(manifest))
+                    if optional_pin.startswith('^'):
+                        with self.assertRaisesRegex(ValueError, 'must pin'):
+                            self.check()
+                    else:
+                        self.assertIn(parent, self.check()['packages'])
+
+        (self.project / 'node_modules' / parent / 'package.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing .*installed package'):
+            self.check()
+
     def test_missing_prepare_is_actionable(self):
         (self.project / 'package.json').write_text(json.dumps({'dependencies': {'@miden-sdk/miden-sdk': '0.19.1'}}))
         with self.assertRaisesRegex(ValueError, 'prepare'):
@@ -195,16 +224,14 @@ class ConsumerAcceptance(unittest.TestCase):
                     result = self.check(profile='rust')
                     self.assertTrue(result['valid'])
                     self.assertEqual(result['toolchain'], '0.19.0')
+                    self.assertEqual(result['network_toolchain_status'], 'unpublished')
+                    self.assertFalse(result['toolchain_components_verified'])
                     self.assertFalse(result['compiler_execution_verified'])
                 else:
                     with self.assertRaisesRegex(ValueError, 'toolchain channel mismatch'):
                         self.check(profile='rust')
 
     def test_contract_toolchain_is_separate_from_the_host(self):
-        def write_lock(path, packages):
-            path.write_text(''.join(f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
-                                    for name, version in packages.items()))
-
         host = {'miden-client': '0.19.1', 'miden-client-sqlite-store': '0.19.1',
                 'miden-protocol': '0.19.0', 'miden-core': '0.36.7'}
         write_lock(self.project / 'Cargo.lock', host)
@@ -239,6 +266,61 @@ class ConsumerAcceptance(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, f'Cargo version mismatch for {crate} '):
                         self.check(profile='rust')
 
+    def template_contracts(self):
+        write_lock(self.project / 'Cargo.lock', {'miden-client': '0.19.1', 'miden-protocol': '0.19.0',
+                                                 'miden-core': '0.36.7'})
+        (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.17.0"\n')
+        contracts = self.project / 'contracts'
+        for name in ('counter-account', 'increment-note'):
+            directory = contracts / name
+            directory.mkdir(parents=True)
+            (directory / 'miden-project.toml').write_text(f'[package]\nname = "{name}"\n')
+            (directory / 'Cargo.toml').write_text(
+                '[dependencies]\nmiden = "0.15.0"\n[build-dependencies]\n'
+                'miden-sdk-build-script-support = { version = "0.15.0" }\n')
+        return contracts
+
+    def test_contract_channel_follows_the_nearest_toolchain_file(self):
+        contracts = self.template_contracts()
+        root = self.project / 'miden-toolchain.toml'
+        shared = contracts / root.name
+        guest = root.read_text()
+        client = '[toolchain]\nchannel = "0.19.0"\ncomponents = ["client"]\n'
+        shared.write_text(client)
+        with self.assertRaisesRegex(ValueError, 'contracts/miden-toolchain.toml'):
+            self.check(profile='rust')
+        root.write_text(client)
+        shared.write_text(guest)
+        self.assertEqual(self.check(profile='rust')['toolchain'], '0.17.0')
+        root.write_text(client.replace('0.19.0', '0.17.0'))
+        with self.assertRaisesRegex(ValueError, 'client and network tools'):
+            self.check(profile='rust')
+        root.unlink()
+        self.assertEqual(self.check(profile='rust')['toolchain'], '0.17.0')
+        (contracts / 'counter-account' / root.name).write_text(guest)
+        (contracts / 'increment-note' / root.name).write_text(client)
+        with self.assertRaisesRegex(ValueError, 'increment-note/miden-toolchain.toml'):
+            self.check(profile='rust')
+
+    def test_contract_locks_are_checked_independently(self):
+        contracts = self.template_contracts()
+        guest = {'miden': '0.15.0', 'miden-sdk-build-script-support': '0.15.0'}
+        self.assertEqual(self.check(profile='rust')['unverified_contracts'],
+                         ['contracts/counter-account', 'contracts/increment-note'])
+        write_lock(contracts / 'counter-account/Cargo.lock', guest)
+        self.assertEqual(self.check(profile='rust')['unverified_contracts'], ['contracts/increment-note'])
+        lock = contracts / 'increment-note/Cargo.lock'
+        for crate in guest:
+            with self.subTest(crate=crate):
+                write_lock(lock, {key: value for key, value in guest.items() if key != crate})
+                with self.assertRaisesRegex(ValueError, 'increment-note/Cargo.lock'):
+                    self.check(profile='rust')
+                write_lock(lock, guest | {crate: '0.14.0'})
+                with self.assertRaisesRegex(ValueError, f'Cargo version mismatch for {crate} '):
+                    self.check(profile='rust')
+        write_lock(lock, guest)
+        self.assertEqual(self.check(profile='rust')['unverified_contracts'], [])
+
     def test_rust_tuple_mismatch_fails(self):
         (self.project / 'Cargo.lock').write_text('version = 4\n\n[[package]]\nname = "miden-client"\nversion = "0.16.4"\n')
         (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')
@@ -248,19 +330,18 @@ class ConsumerAcceptance(unittest.TestCase):
     def test_rust_client_patch_and_node_have_independent_versions(self):
         (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')
         packages = {'miden-client': '0.19.1', 'miden-client-sqlite-store': '0.19.1',
-                    'miden-client-proto': '0.19.1', 'miden-node-proto-build': '0.18.4',
-                    'miden-protocol': '0.19.0', 'miden-core': '0.36.7'}
-        for change in [{}, {'miden-client-sqlite-store': '0.19.0'}, {'miden-node-proto-build': '0.19.0'},
-                       {'miden-client': '0.19.0'}, {'miden-protocol': '0.17.1'}]:
-            with self.subTest(change=change):
-                (self.project / 'Cargo.lock').write_text(''.join(
-                    f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
-                    for name, version in (packages | change).items()))
-                if change:
-                    with self.assertRaisesRegex(ValueError, 'Cargo version mismatch'):
-                        self.check(profile='rust')
-                else:
-                    self.assertEqual(self.check(profile='rust')['packages'], packages)
+                    'miden-client-proto': '0.19.1', 'miden-client-cli': '0.19.1',
+                    'miden-node-proto-build': '0.18.4', 'miden-protocol': '0.19.0',
+                    'miden-standards': '0.19.0', 'miden-testing': '0.19.0',
+                    'miden-core': '0.36.7', 'miden-assembly': '0.36.7', 'miden-mast-package': '0.36.7'}
+        lock = self.project / 'Cargo.lock'
+        for crate in packages:
+            with self.subTest(crate=crate):
+                write_lock(lock, packages | {crate: '0.0.1'})
+                with self.assertRaisesRegex(ValueError, f'Cargo version mismatch for {crate} '):
+                    self.check(profile='rust')
+        write_lock(lock, packages)
+        self.assertEqual(self.check(profile='rust')['packages'], packages)
 
     def test_missing_cargo_lock_is_actionable(self):
         with self.assertRaisesRegex(ValueError, 'Cargo.lock'):
@@ -294,7 +375,11 @@ class ConsumerAcceptance(unittest.TestCase):
                        {'source': PENDING_DOCS['last_published']['source']}, {'last_published': None}]:
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'release.json docs'):
                 self.catalog_with_docs(PENDING_DOCS | change)
-        for change in [{'snapshot_commit': None}, {'snapshot_commit': 'abc'}, {'source': None}]:
+        for change in [{'version': '0.19'}, {'version': None}, {'channel': 'current'},
+                       {'source': None}, {'snapshot_commit': 'abc'}]:
+            with self.subTest(last_published=change), self.assertRaisesRegex(ValueError, 'release.json docs'):
+                self.catalog_with_docs(PENDING_DOCS | {'last_published': PENDING_DOCS['last_published'] | change})
+        for change in [{'snapshot_commit': None}, {'snapshot_commit': 'abc'}, {'source': None}, {'status': 'draft'}]:
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'release.json docs'):
                 self.catalog_with_docs(PUBLISHED_DOCS | change)
 

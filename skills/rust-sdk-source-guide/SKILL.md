@@ -94,11 +94,10 @@ published stable releases:
 `miden-standards = "0.19.0"`, `miden-testing = "0.19.0"`,
 `miden-client = "0.19.1"`, VM crates `"0.36.7"`.
 
-The [0.19.0 channel definition](https://github.com/0xMiden/midenup/blob/717d375ffdd3ae6786245feb799f36ec8f1baa0e/manifest/v3/manifest.json)
-lists client 0.19.0, node and remote prover 0.18.4, VM tools 0.36.7 and
-core 0.36.1. The channel omits `cargo-miden` and `midenc`. Check the
-[published manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
-for availability. The later [Rust client patch](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1)
+The planned midenup client and network channel `0.19.0` was unpublished on
+16 December 2026. The [published manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
+listed channels through `0.18.0`. Check availability before installing.
+The [Rust client release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1)
 adds guarded multisig tracking and updates SQLite. Check the installed CLI
 separately. Alongside the four client crates above, this release published
 `miden-web3signer-authenticator` and `miden-client-integration-tests` at 0.19.1.

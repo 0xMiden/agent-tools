@@ -23,15 +23,27 @@ MockChain simplifies execution in ways that hide real-world failures:
 - [ ] Use the [Rust client helper](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/scripts/start-test-node.sh) with the version of `miden-node-proto-build` in its lockfile. For client 0.19.1 this selects the [node 0.18.4 release](https://github.com/0xMiden/node/releases/tag/v0.18.4), which uses protocol 0.19.0 and serves `SyncChainMmrV2`. The helper installs `miden-genesis`, `miden-validator`, `miden-node`, `miden-ntx-builder`, `miden-remote-prover`, `miden-funding-service` and `miden-note-transport` with `cargo install --locked`.
 - [ ] A working network/integration validation binary exists in your project that you can use as the starting template for the localhost variant
 
-> The local-node launch CLI lives in the 0xMiden/node repo, not in `miden-client`. The commands below are the topology the client's `make start-node` target (`scripts/start-test-node.sh`) drives; confirm exact flags against your installed node's `--help` for the version you run.
+> **Use a network-isolated environment for the full helper.** It starts a [transaction prover](https://github.com/0xMiden/node/blob/v0.18.4/bin/remote-prover/src/server/mod.rs#L64-L74) that listens on all IPv4 interfaces (`0.0.0.0:50051`). The ntx-builder connects to it at `127.0.0.1:50051`. That URL does not restrict the listener. Verify the actual listening addresses before relying on isolation.
 
 ## Step 1: Clean State and Start Local Node
 
-**Use a fresh, explicitly disposable test data directory for each validation session.** Stale stores can cause conflicts, deserialization errors, and misleading test results. Preserve existing stores, exports, and keystores; do not reset a user wallet or an existing node to obtain clean test state. Use a disposable checkout of `0xMiden/rust-sdk` for the helper. It removes `target/test-node/data` and `data/funders` and overwrites account exports under `data/`. Check those paths and reserve the helper's loopback ports before starting it.
+**Use a fresh, explicitly disposable test data directory for each validation session.** Stale stores can cause conflicts, deserialization errors, and misleading test results. Preserve existing stores, exports, and keystores. Do not reset a user wallet or an existing node to obtain clean test state. Use a disposable checkout of `0xMiden/rust-sdk` for the helper. It removes `target/test-node/data` and `data/funders` and overwrites account exports under `data/`. Check those paths and reserve the helper's ports before starting it.
 
 Check that the v0.19 host can load and execute the contract package in MockChain first. VM 0.36 reads MAST wire format `[0, 0, 4]` and package format `[7, 0, 0]` with debug info v4. The separately released Rust guest compiler uses VM 0.35. See `rust-sdk-testing-patterns` for the build boundary.
 
-The simplest path is the client's `make start-node` target, which runs the bundled `scripts/start-test-node.sh` helper: it installs the node binaries (pinned to your `Cargo.lock`), generates genesis, bootstraps each component, and starts the split topology for you:
+### Public counter with local proving
+
+For the fee-free counter, `ClientBuilder::for_localhost()` proves transactions locally.
+Run `./scripts/start-test-node.sh --install-only` and follow the [startup sequence](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/scripts/start-test-node.sh#L172-L328)
+manually. Set `MIDEN_VERIFICATION_BASE_FEE=0` for `gen-genesis` and pass
+`--verification-base-fee 0` to `miden-genesis build`. Bind the validator, sequencer RPC
+and ntx-builder to loopback as below. Skip `miden-remote-prover` and point
+`--tx-prover.url` at an unused loopback port. The ntx-builder may log a connection
+warning. Network transactions require a working prover.
+
+### Full stack in a network-isolated environment
+
+The client's `make start-node` target runs `scripts/start-test-node.sh`, installs the locked binaries, generates genesis and starts the components including the prover.
 
 ```bash
 # From the disposable rust-sdk checkout for your client release
@@ -93,6 +105,7 @@ miden-node sequencer --rpc.listen 127.0.0.1:57291 --data-directory <data>/node \
   --batch.builder.wallet-account-id "$BATCH_BUILDER_WALLET" \
   --disable-account-allowlist
 
+# Full stack only. This listens on 0.0.0.0:50051.
 miden-remote-prover --kind=transaction --port=50051 --timeout 300s --capacity 8
 
 miden-ntx-builder start --listen 127.0.0.1:50301 --rpc.url http://127.0.0.1:57291 \

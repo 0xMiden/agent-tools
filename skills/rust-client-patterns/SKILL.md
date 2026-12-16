@@ -199,11 +199,15 @@ include `vault_assets_limit`. A store with a v0.17 limits record cannot load it
 under v0.19. Preserve the original data and use a fresh store for tests.
 
 Note transport persists a shared cursor and covered tags under
-`NOTE_TRANSPORT_SYNC_STATE_KEY`. The client migrates per-tag cursors from
-`NOTE_TRANSPORT_CURSORS_KEY` to the lowest cursor. Implement
-`fetch_notes_page(tags, cursor, sync_to)` with an optional cursor (`None` on
-the first request). Reuse the first page's `sync_to` until all groups reach
-that bound. The cursor has `nonce` and `sequence` fields.
+`NOTE_TRANSPORT_SYNC_STATE_KEY`. When [migrating](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/note_transport/mod.rs#L415-L429)
+from `NOTE_TRANSPORT_CURSORS_KEY`, exclude tags without cursors. If no cursors
+remain or their database nonces differ, start with no saved state. Otherwise
+use the lowest `sequence` and mark only the remaining tags as covered.
+
+For [`fetch_notes_page(tags, cursor, sync_to)`](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/note_transport/mod.rs#L213-L249),
+resume covered tags at the saved cursor and start new tags at `None`. Share
+the first successful page's `sync_to` across all groups. Advance the saved
+cursor only after every previously covered tag reaches that bound.
 
 ## Client\<AUTH\> Pattern
 
