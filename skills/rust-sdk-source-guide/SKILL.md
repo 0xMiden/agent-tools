@@ -22,7 +22,7 @@ Rule of thumb: if the task involves more than one contract or a pattern not cove
 
 This is the single highest-leverage practice for AI-assisted Miden development.
 
-**Build loop**: After every contract edit, run `cargo miden build --manifest-path contracts/<name>/Cargo.toml --release` (adjust the path to your project's contract layout). `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
+**Build loop**: After every contract edit, run `cargo miden build --release` from the contract directory. In projects with a separate `contracts/rust-toolchain.toml`, `rustup` selects the contract nightly there. Running from the project root with `--manifest-path` still selects the host toolchain. `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
 1. Read the error message
 2. Translate obvious SDK/compiler errors first:
    - `.as_u64()` -> `.as_canonical_u64()`
@@ -51,7 +51,7 @@ The basic skills (rust-sdk-patterns, rust-sdk-testing-patterns, miden-concepts, 
 - Read source files only when you need a specific answer (progressive disclosure)
 - Look for working examples first, then adapt. Working code that compiles is more reliable than documentation.
 - When you find a useful pattern in source, extract just what you need — the exact API call, the exact data layout, the exact test setup.
-- Start v0.17 release migrations with the [merged migration guide](https://github.com/0xMiden/docs/blob/9911d004142687ad7d06f72aa03284df54ae9922/docs/builder/migration/index.md). For the guest API, consult `compiler/sdk/sdk/MIGRATION.md` and `compiler/sdk/CHANGELOG.md` at the selected release tag. Verify exact signatures in `compiler/sdk/base-sys/src/bindings/*.rs`.
+- For v0.19 migrations from v0.17, review both intervening releases in the [protocol changelog](https://github.com/0xMiden/protocol/blob/v0.19.0/CHANGELOG.md) and [client changelog](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/CHANGELOG.md). For the guest API, consult `compiler/sdk/sdk/MIGRATION.md` and `compiler/sdk/CHANGELOG.md` at the selected release tag. Verify exact signatures in `compiler/sdk/base-sys/src/bindings/*.rs`.
 
 **Using sub-agents for exploration**:
 - Launch an explore sub-agent with a specific question: "Find how the basic-wallet component creates an output note and moves an asset into it (`compiler/examples/basic-wallet/src/lib.rs`)"
@@ -75,40 +75,63 @@ When stuck at any stage: search the source repos for a similar working pattern. 
 
 ## Which Version Is Which
 
-The version skew is the most confusing thing about this stack. These are five independent
-release lines:
+Check each dependency against its own published release and the application lockfile.
 
 | Line | Crates | Version | MSRV |
 |---|---|---|---|
 | Contract SDK (guest) | `miden`, `miden-base`, `miden-base-macros`, `miden-base-sys`, `miden-stdlib-sys`, `miden-sdk-alloc` | `0.15.0` | 1.99 + nightly `2026-09-01`, target `wasm32-wasip2` |
 | Compiler / build tool | compiler workspace, `midenc`, `cargo-miden` | `0.11.0` | 1.99 |
-| Protocol | `miden-protocol`, `miden-standards`, `miden-testing`, `miden-tx`, `miden-tx-batch`, `miden-block-prover`, `miden-agglayer`, `miden-objects` | `0.17.1` | 1.98.1 |
-| Client | `miden-client`, `miden-client-sqlite-store` | `0.17.2` | 1.98.1 |
-| VM | `miden-assembly`, `miden-assembly-syntax`, `miden-core`, `miden-core-lib`, `miden-crypto`, `miden-mast-package`, `miden-processor`, `miden-project`, `miden-prover` | `0.35.0` | 1.96.1 |
+| Protocol | `miden-protocol`, `miden-standards`, `miden-testing`, `miden-tx`, `miden-tx-batch`, `miden-block-prover`, `miden-agglayer`, `miden-objects` | `0.19.0` | 1.98.1 |
+| Client | `miden-client`, `miden-client-proto`, `miden-client-sqlite-store`, `miden-client-cli` | `0.19.1` | 1.100.1 |
+| Node and RPC | `miden-node`, `miden-node-proto-build`, `miden-note-transport`, `miden-remote-prover` | `0.18.4` | 1.100.1 |
+| VM | `miden-assembly`, `miden-assembly-syntax`, `miden-core`, `miden-core-lib`, `miden-crypto`, `miden-mast-package`, `miden-processor`, `miden-project`, `miden-prover` | `0.36.7` | 1.96.1 |
 
 **Distinguish final and prerelease requirements.** `miden = "0.15.0"` is a caret-compatible
 requirement, not an exact pin; use `=0.15.0` only when exact resolution is required.
 To select an RC, the requirement itself must name that prerelease. The examples use
 published stable releases:
-`miden = "0.15.0"`, `cargo-miden = "0.11.0"`, `miden-protocol = "0.17.1"`,
-`miden-standards = "0.17.1"`, `miden-testing = "0.17.1"`,
-`miden-client = "0.17.2"`, VM crates `"0.35.0"`.
+`miden = "0.15.0"`, `cargo-miden = "0.11.0"`, `miden-protocol = "0.19.0"`,
+`miden-standards = "0.19.0"`, `miden-testing = "0.19.0"`,
+`miden-client = "0.19.1"`, VM crates `"0.36.7"`.
 
-The midenup toolchain channel is `0.17.0`; this is not the version of the `miden` guest crate.
-At `sdk/v0.15.0`, the compiler manifest requires protocol and standards `0.17.0` and
-VM `0.35.0`. Keep that internal build matrix separate from the application's resolved
-client/protocol versions above.
+The planned midenup client and network channel `0.19.0` was unpublished on
+16 December 2026. The [published manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
+listed channels through `0.18.0`. Check availability before installing.
+The [Rust client release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1)
+adds guarded multisig tracking and updates SQLite. Check the installed CLI
+separately. Alongside the four client crates above, this release published
+`miden-web3signer-authenticator` and `miden-client-integration-tests` at 0.19.1.
 
-Rebuild `.masp` packages with this toolchain (package format `7.0.0`). v0.16 proofs, stores,
-account/note exports and serialized requests cannot be reused. Client, node, remote prover and
-note transport must all support the v0.17 protocol. Preserve real keys and consume pending
-private notes before planning a store migration; do not blindly reset a user's state.
+For contract builds, set the `[toolchain]` channel in `miden-toolchain.toml`
+to `0.17.0` for `midenc` and `cargo-miden` 0.11.0. Keep `miden` 0.15.0 in
+the contract crates and the v0.19 dependencies in the host workspace.
+The [guest compiler lock](https://github.com/0xMiden/compiler/blob/sdk/v0.15.0/Cargo.lock)
+uses protocol 0.17.0 and VM 0.35.0. Keep guest builds separate. Test generated
+packages with the target host before using them. Package format 7.0.0 and
+MAST wire version 0.0.4 stayed the same, but VM 0.36 uses debug info v4.
+Preserve keys and private notes when replacing a v0.17 store. Its cached
+RPC limits and serialized public foreign-account requests changed.
+
+`protocol` tag `v0.19.0` and the published protocol, standards and testing
+crates point to [7f98a1c](https://github.com/0xMiden/protocol/commit/7f98a1cd1969cbeadbf843a6adac809905fa436e).
+The [MASM workspace](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/asm/miden-project.toml)
+and [standards manifest](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/asm/standards/miden-project.toml)
+still declare 0.17.2 internally and depend on core 0.36. Use the Cargo
+versions above for Rust. The upstream locks resolve different VM patches
+([protocol](https://github.com/0xMiden/protocol/blob/v0.19.0/Cargo.lock) 0.36.1,
+[client](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/Cargo.lock) 0.36.2).
+The consumer checker compares against this bundle's explicit 0.36.7 pin.
 
 ### Host VM and proof integrations
 
-When a project embeds the VM instead of using only the client, also apply the
-[VM migration guide](https://github.com/0xMiden/docs/blob/9911d004142687ad7d06f72aa03284df54ae9922/docs/builder/migration/09-vm-assembler.md):
+See the [VM 0.36 changelog](https://github.com/0xMiden/miden-vm/blob/v0.36.7/CHANGELOG.md)
+for embedded execution and package changes.
 
+- `MmrPeaks::verify` derives the position from the peaks' forest and checks
+  the path length. Test invalid positions and mismatched path depths.
+- Handle the result of `Package::strip_debug_info()`. A kernel nested inside
+  another embedded kernel is rejected. Use `PackageDebugInfo::to_bytes_with_standard_limits`
+  when encoding debug data for a standard reader.
 - Execute through `FastProcessor::new_with_options(...)?` and `execute_sync` /
   `execute`; the free execution functions are removed. Construction can return
   `AdviceError`.
@@ -129,8 +152,7 @@ When a project embeds the VM instead of using only the client, also apply the
   or full package identity deliberately.
 - `Word` and Merkle types no longer implement serde, and VM crates no longer
   expose the old `serde` / `bus-debugger` features. Use supported encoding
-  adapters or explicit byte/hex representations for application wire formats;
-  see the [crypto migration guide](https://github.com/0xMiden/docs/blob/9911d004142687ad7d06f72aa03284df54ae9922/docs/builder/migration/02-hashing-crypto.md).
+  adapters or explicit byte/hex representations for application wire formats.
 
 ---
 
@@ -140,16 +162,16 @@ Clone these repos alongside your project for reference. Claude will explore them
 
 ```bash
 # Required: protocol layer — standard note types and account components (crate: miden-protocol)
-git clone --branch v0.17.1 https://github.com/0xMiden/protocol.git ../protocol
+git clone --branch v0.19.0 https://github.com/0xMiden/protocol.git ../protocol
 
 # Required: client API for deployment and chain interaction (crate: miden-client)
-git clone --branch v0.17.2 https://github.com/0xMiden/rust-sdk.git ../rust-sdk
+git clone --branch v0.19.1 https://github.com/0xMiden/rust-sdk.git ../rust-sdk
 
 # Required: the Rust SDK macros and compiler; sdk/* names the guest SDK release.
 git clone --branch sdk/v0.15.0 https://github.com/0xMiden/compiler.git ../compiler
 
 # Optional: the VM / assembler / package format, when you need MASM or `.masp` internals
-git clone --branch v0.35.0 https://github.com/0xMiden/miden-vm.git ../miden-vm
+git clone --branch v0.36.7 https://github.com/0xMiden/miden-vm.git ../miden-vm
 ```
 
 `--depth 1` is intentionally omitted so you can check out other refs later if needed.
@@ -158,8 +180,7 @@ git clone --branch v0.35.0 https://github.com/0xMiden/miden-vm.git ../miden-vm
 
 Contains the SDK that powers the `#[component_storage]`, `#[component]`, `#[account_procedure]`, `#[auth_script]`, `#[account]`, `#[note]`, `#[note_script]` and `#[tx_script]` macros.
 
-- **`compiler/examples/`** — 14 working example projects, and the most reliable reference for
-  "how do I write X":
+- **`compiler/examples/`** — guest SDK examples
 
   | Example | Shows |
   |---|---|
@@ -178,14 +199,12 @@ Contains the SDK that powers the `#[component_storage]`, `#[component]`, `#[acco
   `protocol/crates/miden-standards/src/account/faucets/fungible/mod.rs` (the `FungibleFaucet`
   component) or the compiler's own `compiler/tests/integration/src/sdk/base/faucet.rs` binding test.
 
-- **`compiler/sdk/`** — the guest SDK, and at v0.17 the single most authoritative API reference. Whitelisted
-  for exploration:
-  - `compiler/sdk/sdk/MIGRATION.md` — guest API migration notes; use the merged v0.17 guide above
-    for the complete release changes
+- **`compiler/sdk/`** — the guest SDK at `sdk/v0.15.0`. Start with these files.
+  - `compiler/sdk/sdk/MIGRATION.md` — guest API migration notes for this compiler tag
   - `compiler/sdk/CHANGELOG.md`
   - `compiler/sdk/base-sys/src/bindings/` — the exact signature of every kernel binding
     (`active_account.rs`, `native_account.rs`, `active_note.rs`, `input_note.rs`, `output_note.rs`,
-    `note.rs`, `faucet.rs`, `tx.rs`, `types.rs`)
+    `note.rs`, `faucet.rs`, `tx.rs`, `types.rs`, `asset.rs`, `storage.rs`)
   - `compiler/sdk/base/src/types/storage.rs` — `StorageValue` / `StorageMap` / `WordKey` / `WordValue`
   - `compiler/sdk/base-macros/src/` — macro behaviour and, importantly, the exact error messages
     (`component_macro/mod.rs`, `component_macro/storage.rs`, `component_macro/sibling.rs`,
@@ -203,7 +222,7 @@ call-boundary (16-felt) diagnostic.
 
 ### `protocol/` — Protocol Layer and Standard Library
 
-The protocol repo (`github.com/0xMiden/protocol`; primary crate `miden-protocol`). Contains the protocol specification, standard components, and standard note types. Workspace crates: `miden-agglayer`, `miden-block-prover`, `miden-protocol`, `miden-protocol-build-utils`, `miden-standards`, `miden-testing`, `miden-tx`, `miden-tx-batch`.
+The protocol repo (`github.com/0xMiden/protocol`; primary crate `miden-protocol`). Contains the protocol specification, standard components, and standard note types. Workspace crates include `miden-agglayer`, `miden-block-prover`, `miden-objects`, `miden-protocol`, `miden-protocol-build-utils`, `miden-standards`, `miden-testing`, `miden-tx`, `miden-tx-batch` and `miden-usdcx`.
 
 - **`protocol/crates/miden-standards/`** — Standard note types (`P2idNote`, `P2ideNote`, `SwapNote`,
   `PswapNote`, `BurnNote`, `MintNote` under `protocol/crates/miden-standards/src/note/`) and standard account
@@ -214,7 +233,7 @@ The protocol repo (`github.com/0xMiden/protocol`; primary crate `miden-protocol`
   associated function `script_root() -> NoteScriptRoot`.
 - **`protocol/crates/miden-protocol/asm/`** — the MASM. Four things live here, and the split matters:
   - `protocol/crates/miden-protocol/asm/kernels/transaction/lib/api.masm` — **the syscall surface**. This
-    directory contains `api.masm` and nothing else. Start here for a procedure's signature, stack
+    directory also contains `dispatcher.masm`. Start here for a procedure's signature, stack
     contract, and its context assertions (`exec.memory::assert_native_account`,
     `exec.authenticate_account_origin`, `exec.assert_auth_procedure_origin`). The kernel binaries
     are `protocol/crates/miden-protocol/asm/kernels/transaction/bin/main.masm` and
@@ -222,24 +241,26 @@ The protocol repo (`github.com/0xMiden/protocol`; primary crate `miden-protocol`
   - `protocol/crates/miden-protocol/asm/kernels/transaction-core/src/` — **the implementations**:
     `mod.masm`, `account.masm`, `account_update.masm`, `asset.masm`, `asset_vault.masm`,
     `callbacks.masm`, `constants.masm`, `epilogue.masm`, `faucet.masm`, `fungible_asset.masm`,
-    `input_note.masm`, `link_map.masm`, `memory.masm`, `non_fungible_asset.masm`, `note.masm`,
+    `input_note.masm`, `link_map.masm`, `memory.masm`, `types.masm`, `note.masm`,
     `output_note.masm`, `prologue.masm`, `tx.masm`.
   - `protocol/crates/miden-protocol/asm/protocol/src/` — the userspace `miden::protocol::*` modules that the
     Rust SDK bindings actually map onto: `active_account.masm`, `active_note.masm`,
     `native_account.masm`, `note.masm`, `output_note.masm`, `input_note.masm`, `faucet.masm`,
     `tx.masm`, `asset.masm`, `auth.masm`, `account_id.masm`, `kernel_proc_offsets.masm`,
+    `input_note_internal.masm`, `note_internal.masm`,
     `types.masm`, `constants.masm`, `mod.masm`.
   - `protocol/crates/miden-protocol/asm/protocol_utils/src/` — shared helpers (`account_id.masm`,
     `asset.masm`, `constants.masm`, `mem.masm`, `note.masm`, `types.masm`, `mod.masm`).
 
-  The batch kernel is separate: `protocol/crates/miden-protocol/asm/kernels/batch/src/main.masm`.
+  Separate kernel entrypoints live in `protocol/crates/miden-protocol/asm/kernels/batch/src/main.masm`
+  and `protocol/crates/miden-protocol/asm/kernels/block/src/main.masm`.
 - **`protocol/crates/miden-tx/`** — Rust execution engine (executor, prover, host). Orchestrates transaction execution but rarely needed for understanding contract behavior. Explore only if debugging execution infrastructure or host-level behavior.
 - **`protocol/crates/miden-testing/`** — MockChain implementation internals:
   `protocol/crates/miden-testing/src/mock_chain/chain.rs` (`MockChain`),
   `protocol/crates/miden-testing/src/mock_chain/chain_builder.rs` (`MockChainBuilder`),
   `protocol/crates/miden-testing/src/mock_transaction/builder.rs` (`MockTransactionBuilder`).
   `protocol/crates/miden-testing/src/kernel_tests/tx/` is the
-  canonical worked usage of the v0.17 API against a MockChain.
+  canonical worked usage of the v0.19 API against a MockChain.
 
 **Note on standard components**: `miden-standards` ships them as MASM
 (`protocol/crates/miden-standards/asm/standards/wallets/basic.masm`,
@@ -256,15 +277,16 @@ data layouts, and the canonical MASM shape.
 
 ### `rust-sdk/` — Client Library (crate `miden-client`)
 
-The client repo, whose manifest declares `repository = "https://github.com/0xMiden/rust-sdk"` at the
-pin; the published crate is `miden-client`, and the library source lives in `rust-sdk/crates/rust-client/`.
+The [Rust SDK](https://github.com/0xMiden/rust-sdk/tree/v0.19.1) publishes
+`miden-client` from `rust-sdk/crates/rust-client/`.
 
 - Rust client for building transactions, syncing state, managing accounts and notes
 - Re-exports the protocol types you need at the boundary, e.g. `miden_client::note::P2idNote`,
   `miden_client::note::NoteScriptRoot`, `miden_client::asset::AssetId`
-- `rust-sdk/bin/miden-cli/` is CLI tool source, useful as a reference for client usage patterns
+- `rust-sdk/bin/miden-cli/` builds the `miden-client` binary. Check `src/commands/new_transactions.rs` for note batching and `src/commands/exec.rs` for package inputs.
+- `rust-sdk/crates/rust-client/src/sync/state_sync.rs` follows validator changes through `SyncChainMmrV2`. The matching node in `scripts/start-test-node.sh` comes from `miden-node-proto-build` in the client lockfile.
 
-**Explore when**: Deploying contracts to a matching v0.17 network, submitting transactions, syncing state, managing notes on-chain.
+**Explore when**: Deploying contracts to a matching v0.19 network, submitting transactions, syncing state, managing notes on-chain.
 
 ### `miden-vm/` — VM, Assembler, and Package Format
 
@@ -278,7 +300,7 @@ Only needed for MASM or artefact-level questions, but authoritative for them:
   `Library` and `KernelLibrary` no longer exist.
 - `miden-vm/crates/lib/core/asm/debug.masm` — the `miden::core::debug` printers that replaced the removed
   `debug.*` decorators
-- `miden-vm/docs/src/user_docs/assembly/code_organization.md` — module tree, `mod` / `pub mod` declarations,
+- `miden-vm/docs/src/user_docs/assembly/code_organization.md` — module tree, `mod` / `pub(package) mod` / `pub mod` declarations,
   and the `use {a, b} from path` / `pub use {a} from path` import syntax
 
 ---

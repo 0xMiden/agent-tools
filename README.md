@@ -6,29 +6,31 @@ Skills and commands for AI agents when working with the Miden ecosystem.
 Miden Assembly, the Rust SDK, protocol concepts, and the general-purpose slash
 commands. Anything describing the `@miden-sdk/*` JavaScript API now lives in
 [`0xMiden/web-sdk`](https://github.com/0xMiden/web-sdk) and ships inside the npm
-packages, so it stays matched to the version a project has installed — see
-[Web SDK and React](#web-sdk-and-react--now-shipped-with-the-sdk-itself) below.
-A good rule of thumb: if a skill would mention `@miden-sdk/…`, it belongs there;
-otherwise it belongs here.
+packages. See [Web SDK and React](#web-sdk-and-react--now-shipped-with-the-sdk-itself).
+Keep skills about `@miden-sdk/…` in that repository.
 
-These skills target **Miden v0.17**, using the
-[merged migration guide (docs#375)](https://github.com/0xMiden/docs/pull/375)
-and the released sources:
+These skills target **Miden v0.19**. Each project has its own release cycle.
+See the [source guide](skills/rust-sdk-source-guide/SKILL.md) for tags,
+upstream lockfiles and package compatibility.
 
-| Layer | Version |
+| Layer | Reference version |
 |---|---|
-| midenup toolchain channel | `0.17.0` |
-| Guest Rust SDK (`miden`, build-script support) | `0.15.0` |
-| Compiler (`midenc`, `cargo-miden`) | `0.11.0` |
-| Protocol, standards, testing | `0.17.1` |
-| Rust client and SQLite store | `0.17.2` |
-| VM, assembler, MAST packages | `0.35.0` |
+| Planned midenup client and network channel | `0.19.0` (unpublished) |
+| Contract build channel in `miden-toolchain.toml` | `0.17.0` |
+| [Protocol, standards, testing](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | `0.19.0` |
+| [Rust client, SQLite store and CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
+| Node and remote prover | `0.18.4` |
+| Host VM, assembler, MAST packages | `0.36.7` |
+| [Web SDK, React, wallet adapters, Vite plugin and initializer](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | `0.19.1` |
+| Guest Rust SDK and compiler examples | `0.15.0` and `0.11.0` |
 
-Rebuild contracts for package format `7.0.0`. v0.16 stores, account/note exports,
-proofs, and serialized requests cannot be reused directly. The
-[`rust-sdk-source-guide`](skills/rust-sdk-source-guide/SKILL.md) maps the release
-tags; [`rust-client-patterns`](skills/rust-client-patterns/SKILL.md) covers client
-sync, fees, and multisig migration.
+On 16 December 2026, the [published midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
+listed channels through `0.18.0`. Check availability before installing.
+Build contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
+Keep the host on the released crate versions above.
+Rebuild and test contracts on the target host even though the package format
+remains `7.0.0`. See [rust-client-patterns](skills/rust-client-patterns/SKILL.md)
+for store compatibility, validator changes and multisig fees.
 
 ## Skills
 
@@ -40,7 +42,7 @@ Skills are discoverable after installation; automatic selection depends on the a
 - **rust-sdk-testing-patterns** – MockChain testing workflow, account/note creation, storage verification, and multi-step test patterns
 - **local-node-validation** – Validate contracts against a local Miden node after MockChain tests pass: node setup, Rust binary adaptation, state verification, and troubleshooting
 - **miden-concepts** – Miden architecture from a developer perspective: actor model, accounts, notes, transactions, assets, privacy
-- **account-code-upgrades** – v0.17 account upgrades: authority selection, direct client requests, network UpgradeNote delivery, storage compatibility, and result validation
+- **account-code-upgrades** – Account upgrades, authority selection, direct client requests, network UpgradeNote delivery, storage compatibility, and result validation
 - **rust-sdk-pitfalls** – Critical safety rules: felt arithmetic, comparison operators, stack limits, argument limits, storage naming, no-std
 - **rust-sdk-source-guide** – Advanced development guide: AI practices (Plan Mode, verification-driven development, sub-agents, context engineering) and Miden source repository map for discovering patterns beyond basic skills
 
@@ -48,18 +50,35 @@ Skills are discoverable after installation; automatic selection depends on the a
 
 Frontend skills are no longer kept here. They live in
 [`0xMiden/web-sdk`](https://github.com/0xMiden/web-sdk) and ship inside the npm
-packages they document, so they are always version-matched to the SDK a project
-actually has installed:
+packages they document. The [0.19.1 release](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1)
+fixes IndexedDB batch writes and updates signer examples. The published
+packages supply these skills.
 
 | Skill | Read it at |
 |---|---|
-| `web-client-usage`, `frontend-pitfalls`, `signer-integration`, `frontend-source-guide` | `node_modules/@miden-sdk/miden-sdk/skills/` |
+| `chain-anchored-execution`, `frontend-pitfalls`, `frontend-source-guide`, `observability`, `signer-integration`, `web-client-usage` | `node_modules/@miden-sdk/miden-sdk/skills/` |
 | `react-sdk-patterns`, `testing-patterns` | `node_modules/@miden-sdk/react/skills/` |
+| `wallet-adapter-integration` | `node_modules/@miden-sdk/miden-wallet-adapter-base/skills/` |
 | `vite-wasm-setup` | `node_modules/@miden-sdk/vite-plugin/skills/` |
 
-To pull them into a project, run `npm create @miden-sdk@latest`. It writes a
-pointer into the project's `AGENTS.md`, copies the skills into
-`.claude/skills/`, and adds a `prepare` script so they refresh on every install.
+Run `npm create @miden-sdk@latest` in a project with the SDK packages installed.
+The [initializer](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/create/src/init.ts)
+links the package guides above in `AGENTS.md`, copies skills into
+`.claude/skills/` and adds a `prepare` script. Keep `@miden-sdk/create` installed
+so the hook can find `miden-skills`. The initializer itself and the umbrella,
+Miden, React and React UI wallet adapter packages also ship `AGENTS.md`.
+They supply no skills, so the initializer adds no links to those five guides.
+The optional native binary on Apple Silicon also has a guide and no skills.
+Platform-specific binaries are outside the nine-package context check.
+
+The [React patterns](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/react-sdk/skills/react-sdk-patterns/SKILL.md#L8)
+and [testing patterns](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/react-sdk/skills/testing-patterns/SKILL.md#L8)
+in both the tag and the published tarball still say `0.16.x`. The first also
+quotes a core SDK peer range of `^0.16.1`. The [React package](https://github.com/0xMiden/web-sdk/blob/v0.19.1/packages/react-sdk/package.json)
+requires `^0.19.1`. The [Web client guide](https://github.com/0xMiden/web-sdk/blob/v0.19.1/crates/web-client/skills/web-client-usage/SKILL.md#L10)
+mentions the historical `0.16.1` pairing. The [Web SDK lock](https://github.com/0xMiden/web-sdk/blob/v0.19.1/Cargo.lock)
+uses Rust client `0.19.1`. Check installed types and package metadata when
+guidance disagrees. The hashes here cover the original published bytes.
 
 **Why they moved.** These skills describe the `@miden-sdk/*` API. Kept in a
 separate repository, nothing tied a skill to the API it documented, so an API
@@ -82,7 +101,7 @@ API, so they are deliberately not published to npm.
 
 ### Miden Client (Rust)
 
-- **rust-client-patterns** – Rust conventions for the `miden-client` crate: error handling (`thiserror` + `ErrorHint`), `Store` trait (adding methods across `SqliteStore`/`WebStore` with cross-platform `async_trait`), `Client<AUTH>` generic pattern with the `Keystore` super-trait, `no_std` imports (`alloc::`/`core::`), `ClientBuilder` network constructors (`for_testnet()`, `for_devnet()`, `for_localhost()`), and section header formatting (`// ===` top-level, `// ---` subsections)
+- **rust-client-patterns** – Rust conventions for `miden-client`, including error handling, `Store` implementations, `TransactionAuthenticator` and `Keystore`, `tonic` network constructors, sync, fees and `no_std` imports.
 
 ## Commands
 
@@ -364,8 +383,9 @@ Findings are graded by severity: `[CRITICAL]` (loss of funds / key compromise), 
 
 Use Python 3.11+ from a checkout of **agent-tools**. Choose a reviewed commit
 matching your project's release and keep that checkout for repeatable checks.
-`release.json` records this knowledge bundle's v0.17 compatibility baseline; it
-is not a promise that every patch release or installed tool was tested.
+`release.json` records the v0.19 reference versions and the published Web SDK
+context hashes. `knowledge_baseline` identifies the agent-tools commit this
+update builds on. Check other patch releases separately.
 
 ```bash
 git clone https://github.com/0xMiden/agent-tools.git
@@ -409,8 +429,11 @@ your agent and its configuration. Claude Code users can explicitly reference
 The selected agent and skill set replace only the marked index, not previously
 copied skills. Use the same selection when verifying it.
 
-To install only selected skills, repeat `--skill`. Claude Code command prompts
-are optional; add `--commands` for `.claude/commands/`:
+To install only selected skills, repeat `--skill`. Projects based on
+`project-template` already have project-specific Rust skills in `.claude/skills/`.
+Keep those copies and select missing skills such as `--skill masm-formatting`.
+For projects without those Rust skills, you can include the optional Claude Code
+commands with the following selection.
 
 ```bash
 python3 scripts/agent_tools.py install --project /path/to/project --agent claude \
@@ -458,15 +481,19 @@ release and channel explicitly:
 
 ```bash
 python3 scripts/agent_tools.py check-consumer --project /path/to/frontend \
-  --profile web --agent codex --docs-version 0.17 --docs-channel stable
+  --profile web --agent codex --docs-version 0.19 --docs-channel stable
 python3 scripts/agent_tools.py check-consumer --project /path/to/rust-project \
-  --profile rust --docs-version 0.17 --docs-channel stable
+  --profile rust --docs-version 0.19 --docs-channel stable
 ```
 
-The Web profile checks the **tested reference consumer**: core SDK `0.17.1`,
-React/Vite/initializer `0.17.0`. It requires exact declarations, matching installed
-versions and npm v2/v3 or Yarn v1 resolved locks. It hashes the installed guides
-and skills against the published context recorded in `release.json`, then checks
+The Web profile requires the core SDK, React, Vite plugin and initializer at
+`0.19.1`. It checks wallet adapters when present, including the dependencies
+of `@miden-sdk/miden-wallet-adapter`. Direct dependencies must have exact pins.
+`optionalDependencies` overrides matching `dependencies` entries. The check
+requires installed context for a declared adapter, so an install that omits
+optional packages fails if a declared adapter is absent.
+Installed versions must match npm v2/v3 or Yarn v1 locks. The checker hashes
+installed guides and skills against the published context recorded in `release.json`, then checks
 copied skill bytes, root package-guide pointers, and the `prepare` declaration.
 For `--agent claude`, it accepts either the `CLAUDE.md` import of `@AGENTS.md`
 or the initializer's package-guide pointers directly in `CLAUDE.md`.
@@ -474,27 +501,42 @@ It preserves Web SDK ownership; only hashes are recorded here. Other package
 versions or package-manager formats require separate validation, not an automatic
 version bump or a claim that they are incompatible with Miden.
 
-The Rust profile checks matching guest/host, protocol and VM versions present
-in `Cargo.lock`, plus the project `miden-toolchain.toml` channel. It does not
-execute the compiler or verify built package format, store format or network
-compatibility. The existing Rust baseline remains unchanged.
+The Rust profile checks the root `Cargo.lock` against the host versions.
+In `project-template`, each `contracts/*` directory with both `Cargo.toml` and
+`miden-project.toml` uses its nearest `miden-toolchain.toml`, searching up to
+the project root. Each existing guest lock must contain the checked crates
+declared in that contract's `[dependencies]` and `[build-dependencies]`.
+Fresh contracts without locks appear in `unverified_contracts`. Run the check
+again after building to verify resolved versions.
 
-Stable `0.17` documentation is the release target. `current`/Next is unstable
-and fails this release-context check even when a page still discusses v0.17.
-The docs source commit/channel is recorded in `release.json`. Newest stable docs
-currently use the root URL; a declaration or a merged snapshot does not verify
-that a public deployment has completed. JSON therefore reports
-`docs_live_verified: false`. Use the installed package guides as the Web API
-source, rather than guessing from mutable public documentation.
+Client-only projects and explicit client or network components in the root
+toolchain use the planned network channel target. A Rust client library in the
+host lock alone does not require a separate network toolchain for a contract
+project. The checker compares channel declarations offline. During a build,
+[`MIDENUP_TOOLCHAIN`](https://github.com/0xMiden/midenup/blob/v1.3.0/src/toolchain.rs#L302-L324)
+can override the nearest `miden-toolchain.toml`. The checker does not resolve
+Cargo dependencies, verify channel availability or installed components, run
+the compiler, or test stores or networks.
+
+The checker requires the stable `0.19` documentation target and rejects
+`current`/Next. While publication is pending, `release.json` keeps the last
+stable snapshot in `docs.last_published` and leaves the target source and
+snapshot commit null. Both states report `docs_live_verified: false`.
+
+When the v0.19 templates are available, repeat both checks on their actual
+locks and installed context, run the frontend prepare hook and test the
+compiled contracts in MockChain. Record the reviewed documentation source and
+snapshot SHA once published, set `docs.status` to `published` and verify the
+[public site](https://docs.miden.xyz/) separately.
 
 A matching hook declaration and correct copies cannot prove when the hook ran.
 JSON deliberately reports `hook_execution_verified: false` and
 `compiler_execution_verified: false` for the relevant read-only checks.
-The published initializer's prepare command includes `|| true`, so exit zero
-alone is insufficient. The separate acceptance test below actually downloads
+The initializer uses `miden-skills sync || exit 0`, so the hook can succeed
+even if sync fails. The separate acceptance test below downloads
 locked artifacts, runs the reviewed published initializer and consumer prepare
 hook in a fresh temporary project, damages a copied skill, and proves the hook
-regenerates nine skills byte for byte while preserving an agent-tools skill.
+regenerates ten skills byte for byte while preserving an agent-tools skill.
 
 ```bash
 # Explicit network/child-process test; requires Node 20+, npm and Python 3.11+.

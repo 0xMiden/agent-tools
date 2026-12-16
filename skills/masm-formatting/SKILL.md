@@ -1,6 +1,6 @@
 ---
 name: masm-formatting
-description: Orchestrator for MASM formatting in 0xMiden/protocol and 0xMiden/miden-vm. Consolidates capitalization, the (N) span family, cross-repo doc comment divergences (plural vs singular Inputs/Outputs, Panics if vs # Panics, named vs string assertion errors), the `Cycles:` section, chained u32 assertion guards, description verbs, and the `miden-format` formatter across the prerequisite MASM skills. Use when editing, reviewing, or creating .masm files.
+description: Orchestrator for MASM formatting in 0xMiden/protocol and 0xMiden/miden-vm. Consolidates capitalization, the (N) span family, cross-repo doc comment divergences (plural vs singular Inputs/Outputs, Panics if vs `# Panics`, named vs string assertion errors), the `Cycles:` section, chained u32 assertion guards, description verbs, and the `miden-format` formatter across the prerequisite MASM skills. Use when editing, reviewing, or creating .masm files.
 ---
 
 # MASM Formatting
@@ -60,7 +60,7 @@ Canonical references: `crates/miden-protocol/asm/protocol/src/tx.masm` in [proto
 
 | Dimension | protocol (dominant) | miden-vm (mixed across files) |
 |---|---|---|
-| Inputs/Outputs heading | Plural `Inputs:` / `Outputs:` is effectively universal (938 uses; singular `Input:` never appears). Four procs pair `Inputs:` with singular `Output:` — two in `protocol/src/tx.masm`, two in the kernel `transaction/lib/api.masm` | Singular is the *majority* here: `Input:` 144 / `Output:` 148 against `Inputs:` 107. Both are active, sometimes in the same file — `crypto/hashes/poseidon2.masm` uses each form roughly half the time |
+| Inputs/Outputs heading | The protocol crates use `Inputs:` and usually `Outputs:`. Four procs pair `Inputs:` with singular `Output:` — two in `protocol/src/tx.masm`, two in the kernel `transaction/lib/api.masm` | Singular headings are more common in the VM 0.36 core library. Both are active, sometimes in the same file — `crypto/hashes/poseidon2.masm` uses each form roughly half the time |
 | Panics heading | `Panics if:` with bullet list | `# Panics` markdown-style heading with prose (`mem.masm`), also `Panics if:` (`math/u128.masm`) |
 | `Invocation:` line | Standard (`exec`, `call`, `dynexec`; `syscall` in kernel files) | Uneven — present in `math/u128.masm` and `crypto/hashes/sha256.masm`, absent from `blake3.masm`, `keccak256.masm` and `poseidon2.masm` |
 | `Cycles:` section | Rare but present (multi-line form in `protocol/src/note.masm`) | Common but far from universal — roughly a quarter of `pub proc`s carry one, and the big `math/u64.masm`, `math/u128.masm`, `math/u256.masm` and `stark/constants.masm` modules have none at all |

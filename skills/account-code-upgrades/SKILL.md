@@ -1,12 +1,11 @@
 ---
 name: account-code-upgrades
-description: Implement and validate code upgrades for existing Miden accounts on v0.17. Use when making an account upgradeable, building an account-code upgrade transaction, or sending an UpgradeNote to a network account. General release migrations belong in rust-sdk-source-guide.
+description: Implement and validate code upgrades for existing Miden accounts on v0.19. Use when making an account upgradeable, building an account-code upgrade transaction, or sending an UpgradeNote to a network account. General release migrations belong in rust-sdk-source-guide.
 ---
 
 # Account Code Upgrades
 
-In v0.17, `native_account::upgrade` actually replaces account code; in v0.16 it
-only recorded the requested commitments. The old code authenticates the transaction,
+`native_account::upgrade` replaces account code. The old code authenticates the transaction,
 and the new code takes effect afterward in the epilogue.
 
 ## Establish the upgrade path
@@ -43,9 +42,9 @@ client.submit_new_transaction(account.id(), request).await?;
 ```
 
 Use a fresh builder: this helper replaces its custom script and script argument, and
-rejects own output notes or an explicit expiration delta. For multisig, prepare the
-v0.17 `MultisigAuthArgs`, advice and bound block on the builder as described in
-`rust-client-patterns`, then call the upgrade helper.
+rejects own output notes or an explicit expiration delta. For multisig, pass the shared
+`MultisigAuthArgs` to `.auth_args(&auth_args)` before calling the upgrade helper.
+The client tracks the bound block. See `rust-client-patterns` for fee preparation.
 
 `.account_code_upgrade(code)` only supplies the code preimage; it does not initiate
 an upgrade. A custom transaction must also call the upgrade entrypoint with
@@ -115,8 +114,8 @@ of that code in the consuming transaction's advice map.
 
 ## Released references
 
-- [Client request builders](https://github.com/0xMiden/rust-sdk/blob/v0.17.2/crates/rust-client/src/transaction/request/builder.rs)
-- [UpgradeNote and attachment handling](https://github.com/0xMiden/protocol/blob/v0.17.1/crates/miden-standards/src/note/upgrade.rs)
-- [Network-account configuration](https://github.com/0xMiden/protocol/blob/v0.17.1/crates/miden-standards/src/note/config/network_account_config.rs) and [constant-fee configuration](https://github.com/0xMiden/protocol/blob/v0.17.1/crates/miden-standards/src/note/config/constant_fee_policy_config.rs)
-- [Upgrade entrypoint and authority check](https://github.com/0xMiden/protocol/blob/v0.17.1/crates/miden-standards/asm/standards/account_upgrade.masm)
-- [Account upgrade migration](https://github.com/0xMiden/docs/blob/9911d004142687ad7d06f72aa03284df54ae9922/docs/builder/migration/03-account-changes.md)
+- [Client request builders](https://github.com/0xMiden/rust-sdk/blob/v0.19.1/crates/rust-client/src/transaction/request/builder.rs)
+- [UpgradeNote and attachment handling](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/src/note/upgrade.rs)
+- [Network-account configuration](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/src/note/config/network_account_config.rs) and [constant-fee configuration](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/src/note/config/constant_fee_policy_config.rs)
+- [Upgrade entrypoint and authority check](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/asm/standards/account_upgrade.masm)
+- [Kernel upgrade checks](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-protocol/asm/kernels/transaction-core/src/account.masm)

@@ -30,8 +30,9 @@ as a supported Miden command. CI uploads fixture reports under that label.
 
 [`consumer-integration.json`](consumer-integration.json) uses the merged
 [agent-tools PR19](https://github.com/0xMiden/agent-tools/pull/19)
-`check-consumer` interface at main `4d0c8e8b81bd8750aa9ad247ee00b1217bf4c4a2`
-(PR19 final implementation `e119edbc4ec80436da20172e175078ed357abd61`).
+`check-consumer` interface with the v0.19 metadata in this checkout.
+The positive case checks local artifacts and the declared stable docs target
+whether the snapshot is pending or published.
 Supply this reviewed checkout and an already initialized
 consumer with installed locked packages and copied context:
 

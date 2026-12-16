@@ -103,4 +103,4 @@ adv.push_mapval
 
 For the Rust analog (returning `Err` on bad/missing external input rather than panicking or defaulting), see `return-error-not-panic`.
 
-In VM 0.35, `AdviceInputs` fields are private: use `with_stack` (formerly `with_advice_stack`), `with_map`, and `with_merkle_store`. Advice stack, map, and Merkle store share one default 16 MiB byte budget; review total advice size when migrating.
+VM 0.36 keeps `AdviceInputs` fields private. Use `with_stack`, `with_map`, and `with_merkle_store`. The stack, map, and Merkle store share a default 16 MiB budget. Include the cost of constructing Merkle trees when sizing CLI inputs.

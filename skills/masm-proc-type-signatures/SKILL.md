@@ -44,7 +44,7 @@ pub proc execute_foreign_procedure(
 
 Attributes (`@locals(N)`, `@auth_script`, `@account_procedure`, …) stay on their own lines immediately before `pub proc`; the signature is part of the `pub proc` line.
 
-In v0.17, `@account_procedure`, `@auth_script`, `@note_script`, and `@transaction_script`
+In VM 0.36, `@account_procedure`, `@auth_script`, `@note_script`, and `@transaction_script`
 imply `@callconv("component-model")`. Keep only one of these ABI attributes on a procedure;
 a different explicit calling convention or a second ABI attribute is a parse error.
 
@@ -65,7 +65,7 @@ Primitives:
 
 Semantic aliases (defined in `types.masm`, see below):
 - Two-felt identifiers: `AccountId`, `StorageSlotId` (`struct { suffix: felt, prefix: felt }`).
-- Word newtypes: `AssetId`, `AssetValue`, `AccountProcedureRoot`, `StorageMapKey`, `NoteRecipient`, `NoteMetadata`, `NoteScriptRoot`, `TransactionScriptRoot`.
+- Word newtypes: `AssetId`, `AssetValue`, `BlockCommitment`, `AccountProcedureRoot`, `StorageMapKey`, `NoteRecipient`, `NoteMetadata`, `NoteScriptRoot`, `TransactionScriptRoot`.
 - Composite: `Asset` (`struct { id: AssetId, value: AssetValue }`), `DoubleWord` (`struct { lo: word, hi: word }`; fields were `word_lo` / `word_hi` in v0.16).
 - Scalars: `AssetAmount` (felt), `NoteTag` / `BlockNumber` (u32), `Bool` (i1).
 - `NoteType` is now `enum NoteType : u8 { PRIVATE = 0, PUBLIC = 1 }`; its values are unchanged.
@@ -77,7 +77,7 @@ Use bare `word` / `felt` for generic commitments, hashes, roots, nonces, counts,
 The signature must describe the same stack the doc comment does. Rules:
 
 - **Parameters are listed top-of-stack first.** The first parameter sits on top of the operand stack, the next below it, and so on. Return values follow the same order (first tuple element on top).
-- **Structs flatten field-0-on-top.** `AccountId = struct { suffix, prefix }` puts `suffix` on top and `prefix` below, so `get_id() -> AccountId` yields `[account_id_suffix, account_id_prefix]`. `Asset = struct { id: word, value: word }` puts the id word on top of the value word.
+- **Structs flatten field-0-on-top.** `AccountId = struct { suffix, prefix }` puts `suffix` on top and `prefix` below, so `get_id() -> AccountId` yields `[account_id_suffix, account_id_prefix]`. `Asset = struct { id: AssetId, value: AssetValue }` puts the id word on top of the value word.
 - **Padding is excluded from signatures.** `pad(N)` never appears as a parameter or return type, even though the doc-comment Inputs/Outputs still show it (matching the `tx_prepare_fpi` / `call`-convention precedent). A `call` entrypoint whose doc reads `Inputs: [SCRIPT_ROOT, pad(12)]` has the signature `(script_root: word)`.
 - **Real fixed spans are included.** A genuine 16-felt argument is `[felt; 16]` in the signature and `foreign_procedure_inputs(16)` in the doc — that is data, not padding.
 
@@ -110,13 +110,13 @@ Name the alias after the Rust type it mirrors so a signature reads like the Rust
 
 ## Scope
 
-Every public procedure (`pub proc`) should carry a signature — for both `exec` and `call`/`dyncall` invocation styles (padding is excluded for the latter). Private `proc`s may carry one when it aids clarity but are not required to. Adding signatures to existing untyped `pub proc`s is a safe, root-preserving change.
+Every public or package-visible procedure (`pub proc` or `pub(package) proc`) should carry a signature — for both `exec` and `call`/`dyncall` invocation styles (padding is excluded for the latter). Private `proc`s may carry one when it aids clarity but are not required to. Adding signatures to existing untyped `pub proc`s is a safe, root-preserving change.
 
-## v0.17 stack contracts
+## v0.19 stack contracts
 
 Audit custom auth and fee code against the released standards sources:
 
-| Procedure | Input prefix in v0.17 |
+| Procedure | Input prefix in v0.19 |
 |---|---|
 | `tx::get_block_commitment` | `[block_number]`; use `get_reference_block_commitment` for the zero-argument form |
 | `guardian::verify_signature` | `[is_rotation, MSG]`; obtain the flag from `assert_rotation_policy` before executing notes |
@@ -130,11 +130,11 @@ Summary creation returns `[PARAMS_HEAD, PARAMS_TAIL, ACCOUNT_DELTA_COMMITMENT,
 INPUT_NOTES_COMMITMENT, OUTPUT_NOTES_COMMITMENT, BLOCK_COMMITMENT]`. Historical
 block lookups require that block in authenticated transaction inputs. Passing the
 old own-note count as `is_rotation` is especially dangerous: `1` skips guardian
-signature verification. See the [v0.17 MASM migration guide](https://github.com/0xMiden/docs/blob/9911d004142687ad7d06f72aa03284df54ae9922/docs/builder/migration/08-masm-changes.md).
+signature verification. See the [v0.19 auth procedures](https://github.com/0xMiden/protocol/tree/v0.19.0/crates/miden-standards/asm/standards/auth) and [fee procedures](https://github.com/0xMiden/protocol/blob/v0.19.0/crates/miden-standards/asm/standards/fee/mod.masm).
 
 ## Validation checklist
 
-- [ ] Every `pub proc` has a signature: `()` when it takes no inputs, no `->` when it returns nothing.
+- [ ] Every `pub proc` and `pub(package) proc` has a signature. Use `()` for no inputs and omit `->` for no returns.
 - [ ] Parameters are listed top-of-stack first; return order matches (first item on top).
 - [ ] Structs flatten field-0-on-top; the flattened order matches the doc-comment Inputs/Outputs.
 - [ ] `pad(N)` does not appear in the signature; real spans use `[felt; N]`.
