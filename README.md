@@ -519,15 +519,14 @@ Cargo dependencies, verify channel availability or installed components, run
 the compiler, or test stores or networks.
 
 The checker requires the stable `0.19` documentation target and rejects
-`current`/Next. While publication is pending, `release.json` keeps the last
-stable snapshot in `docs.last_published` and leaves the target source and
-snapshot commit null. Both states report `docs_live_verified: false`.
+`current`/Next. [`release.json`](release.json) records the published v0.19
+snapshot and its source. The checker runs offline, so it still reports
+`docs_live_verified: false`. Verify the [public site](https://docs.miden.xyz/)
+separately.
 
-When the v0.19 templates are available, repeat both checks on their actual
-locks and installed context, run the frontend prepare hook and test the
-compiled contracts in MockChain. Record the reviewed documentation source and
-snapshot SHA once published, set `docs.status` to `published` and verify the
-[public site](https://docs.miden.xyz/) separately.
+Run both checks against the v0.19 templates with their actual locks and
+installed context. Run the frontend `prepare` hook and test the compiled
+contracts in MockChain.
 
 A matching hook declaration and correct copies cannot prove when the hook ran.
 JSON deliberately reports `hook_execution_verified: false` and

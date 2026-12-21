@@ -18,17 +18,11 @@
   "docs": {
     "version": "0.19",
     "channel": "stable",
-    "status": "pending",
-    "source": null,
-    "snapshot_commit": null,
-    "last_published": {
-      "version": "0.17",
-      "channel": "stable",
-      "source": "https://github.com/0xMiden/docs/pull/378",
-      "snapshot_commit": "629509d544c8d4015318ece0da20051736959a47",
-      "public_url": "https://docs.miden.xyz/",
-      "note": "Newest stable docs use the root path; current/Next is unstable. This declaration does not verify a live deployment."
-    }
+    "status": "published",
+    "source": "https://github.com/0xMiden/docs/pull/403",
+    "snapshot_commit": "af69ca2ca5fbe539eeaaaec97a4cf2e17a2d9785",
+    "public_url": "https://docs.miden.xyz/",
+    "note": "The root URL serves the latest stable release. Use the snapshot commit to reproduce v0.19."
   },
   "web_packages": {
     "@miden-sdk/miden-sdk": {
