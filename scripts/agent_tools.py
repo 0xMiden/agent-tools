@@ -112,7 +112,8 @@ def context(data, entries, agent):
     lines = [START, '## Miden agent context',
              f"Knowledge target: Miden {release['miden']} with protocol {release['protocol']}, Rust client {release['rust_client']}, node {release['node']} and VM {release['vm']}.",
              f"Use channel {release['contract_toolchain']} for contracts (guest SDK {release['contract_sdk']}, compiler {release['compiler']}). "
-             f"Testnet channel {release['toolchain']} ({release['toolchain_status']}). Check the bundled CLI with `miden +testnet client --version`. Test packages in MockChain.",
+             f"Use midenup channel {release['toolchain']} ({release['toolchain_status']}) for client and network tools. "
+             f"Check the bundled CLI with `miden +{release['toolchain']} client --version`. Test packages in MockChain.",
              'Confirm Cargo.lock and installed tools match before using these APIs. Preserve lockfiles; rebuild incompatible artifacts.',
              'Read rust-sdk-source-guide for release sources, rust-sdk-pitfalls before contract edits, and rust-sdk-testing-patterns for MockChain tests.',
              'MockChain success does not verify RPC, proving services, submission, or inclusion. Use local-node-validation only with explicitly disposable test state.',

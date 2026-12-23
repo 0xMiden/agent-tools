@@ -94,15 +94,15 @@ published stable releases:
 `miden-standards = "0.19.0"`, `miden-testing = "0.19.0"`,
 `miden-client = "0.19.1"`, VM crates `"0.36.7"`.
 
-The [midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
-maps `testnet` to channel `0.19.0`. With midenup 1.3.0 or later, run
-`midenup install testnet` and check `miden +testnet client --version`.
-The `+testnet` selector overrides the project's compiler channel for that
-command. The Testnet channel ships `miden-client 0.19.0`
-and `miden-verify 0.9.0` for MASM. Node and remote prover 0.18.4 are optional
-Docker components.
+[midenup channel `0.19.0`](https://0xmiden.github.io/midenup/v3/manifest.json)
+ships `miden-client 0.19.0` and `miden-verify 0.9.0` for MASM.
+Node and remote prover 0.18.4 are optional Docker components.
 
-`miden mint` requests test tokens from the [public faucet](https://faucet.testnet.miden.io/).
+With midenup 1.3.0 or later, run `midenup install 0.19.0` and check the
+bundled CLI with `miden +0.19.0 client --version`. The `+0.19.0` selector
+overrides the project's compiler channel for that command.
+
+`miden mint` requests test tokens from the public faucet.
 `miden client mint` issues assets from a faucet you control.
 
 The [Rust client release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1)

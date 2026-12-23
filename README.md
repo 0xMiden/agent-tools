@@ -15,7 +15,7 @@ upstream lockfiles and package compatibility.
 
 | Layer | Reference version |
 |---|---|
-| [midenup Testnet channel](https://0xmiden.github.io/midenup/v3/manifest.json) and bundled CLI | `0.19.0` |
+| [midenup channel](https://0xmiden.github.io/midenup/v3/manifest.json) and bundled CLI | `0.19.0` |
 | Contract build channel in `miden-toolchain.toml` | `0.17.0` |
 | [Protocol, standards, testing](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | `0.19.0` |
 | [Rust client, SQLite store and standalone CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
@@ -24,9 +24,11 @@ upstream lockfiles and package compatibility.
 | [Web SDK, React, wallet adapters, Vite plugin and initializer](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | `0.19.1` |
 | Guest Rust SDK and compiler examples | `0.15.0` and `0.11.0` |
 
-With midenup 1.3.0 or later, run `midenup install testnet` for a new
-installation or `midenup update testnet` to upgrade. Check the bundled
-CLI with `miden +testnet client --version`.
+With midenup 1.3.0 or later, run `midenup install 0.19.0` and check the
+bundled CLI with `miden +0.19.0 client --version`.
+
+To follow Testnet, run `midenup install testnet` for a new installation
+or `midenup update testnet` to upgrade.
 
 Build contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
 Keep the host on the released crate versions above.
@@ -513,9 +515,9 @@ again after building to verify resolved versions.
 
 The offline checker requires a `0.19.0` pin for client-only projects and root
 toolchains that explicitly request client or network components. It cannot
-resolve the moving `testnet` alias. A Rust client library in the
-host lock alone does not require a separate network toolchain for a contract
-project. The checker compares channel declarations offline. During a build,
+resolve network aliases. A Rust client library in the host lock alone does
+not require a separate network toolchain for a contract project.
+The checker compares channel declarations offline. During a build,
 [`MIDENUP_TOOLCHAIN`](https://github.com/0xMiden/midenup/blob/v1.3.0/src/toolchain.rs#L302-L324)
 can override the nearest `miden-toolchain.toml`. The checker does not resolve
 Cargo dependencies, verify channel availability or installed components, run

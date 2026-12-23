@@ -215,7 +215,7 @@ class ConsumerAcceptance(unittest.TestCase):
             ("[toolchain]\n  channel = '0.19.0' # release pin\n", True),
             ('[metadata]\nchannel = "0.16.0"\n[toolchain]\nchannel = "0.19.0"\n', True),
             ('[metadata]\nchannel = "0.19.0"\n[toolchain]\nchannel = "0.16.0"\n', False),
-            ('[toolchain]\nchannel = "testnet"\n', False),
+            ('[toolchain]\nchannel = "beta"\n', False),
             ('[toolchain]\nchannel = "0.17.0"\n', False),
             ('channel = "0.19.0"\n', False),
         ]:
