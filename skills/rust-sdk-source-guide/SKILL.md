@@ -102,7 +102,7 @@ With midenup 1.3.0 or later, run `midenup install 0.19.0` and check the
 bundled CLI with `miden +0.19.0 client --version`. The `+0.19.0` selector
 overrides the project's compiler channel for that command.
 
-`miden mint` requests test tokens from the public faucet.
+Request test tokens from the [public Testnet faucet](https://faucet.testnet.miden.io/).
 `miden client mint` issues assets from a faucet you control.
 
 The [Rust client release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1)
