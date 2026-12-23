@@ -112,7 +112,7 @@ def context(data, entries, agent):
     lines = [START, '## Miden agent context',
              f"Knowledge target: Miden {release['miden']} with protocol {release['protocol']}, Rust client {release['rust_client']}, node {release['node']} and VM {release['vm']}.",
              f"Use channel {release['contract_toolchain']} for contracts (guest SDK {release['contract_sdk']}, compiler {release['compiler']}). "
-             f"Client and network channel target: {release['toolchain']} ({release['toolchain_status']}). Check the published manifest before installation. Test packages in MockChain.",
+             f"Testnet channel {release['toolchain']} ({release['toolchain_status']}). Check the bundled CLI with `miden +testnet client --version`. Test packages in MockChain.",
              'Confirm Cargo.lock and installed tools match before using these APIs. Preserve lockfiles; rebuild incompatible artifacts.',
              'Read rust-sdk-source-guide for release sources, rust-sdk-pitfalls before contract edits, and rust-sdk-testing-patterns for MockChain tests.',
              'MockChain success does not verify RPC, proving services, submission, or inclusion. Use local-node-validation only with explicitly disposable test state.',
@@ -273,7 +273,7 @@ def rust_toolchain(project, contracts, root_guest, release):
         # A host library dependency alone does not request the network CLI.
         network = {'client', 'node', 'remote-prover', 'validator'}.intersection(components)
         if path == root and (not contract_pins or network) and channel != release['toolchain']:
-            raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["toolchain"]} for client and network tools ({release["toolchain_status"]} target).')
+            raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["toolchain"]} for client and network tools.')
     return release['contract_toolchain'] if contract_pins else release['toolchain']
 
 

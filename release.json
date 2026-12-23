@@ -1,7 +1,7 @@
 {
   "miden": "0.19",
   "toolchain": "0.19.0",
-  "toolchain_status": "unpublished",
+  "toolchain_status": "published",
   "contract_toolchain": "0.17.0",
   "contract_sdk": "0.15.0",
   "compiler": "0.11.0",

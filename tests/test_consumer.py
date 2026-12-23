@@ -215,6 +215,7 @@ class ConsumerAcceptance(unittest.TestCase):
             ("[toolchain]\n  channel = '0.19.0' # release pin\n", True),
             ('[metadata]\nchannel = "0.16.0"\n[toolchain]\nchannel = "0.19.0"\n', True),
             ('[metadata]\nchannel = "0.19.0"\n[toolchain]\nchannel = "0.16.0"\n', False),
+            ('[toolchain]\nchannel = "testnet"\n', False),
             ('[toolchain]\nchannel = "0.17.0"\n', False),
             ('channel = "0.19.0"\n', False),
         ]:
@@ -224,7 +225,7 @@ class ConsumerAcceptance(unittest.TestCase):
                     result = self.check(profile='rust')
                     self.assertTrue(result['valid'])
                     self.assertEqual(result['toolchain'], '0.19.0')
-                    self.assertEqual(result['network_toolchain_status'], 'unpublished')
+                    self.assertEqual(result['network_toolchain_status'], 'published')
                     self.assertFalse(result['toolchain_components_verified'])
                     self.assertFalse(result['compiler_execution_verified'])
                 else:

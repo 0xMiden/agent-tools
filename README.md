@@ -15,17 +15,19 @@ upstream lockfiles and package compatibility.
 
 | Layer | Reference version |
 |---|---|
-| Planned midenup client and network channel | `0.19.0` (unpublished) |
+| [midenup Testnet channel](https://0xmiden.github.io/midenup/v3/manifest.json) and bundled CLI | `0.19.0` |
 | Contract build channel in `miden-toolchain.toml` | `0.17.0` |
 | [Protocol, standards, testing](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | `0.19.0` |
-| [Rust client, SQLite store and CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
+| [Rust client, SQLite store and standalone CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
 | Node and remote prover | `0.18.4` |
 | Host VM, assembler, MAST packages | `0.36.7` |
 | [Web SDK, React, wallet adapters, Vite plugin and initializer](https://github.com/0xMiden/web-sdk/releases/tag/v0.19.1) | `0.19.1` |
 | Guest Rust SDK and compiler examples | `0.15.0` and `0.11.0` |
 
-On 16 December 2026, the [published midenup manifest](https://0xmiden.github.io/midenup/v3/manifest.json)
-listed channels through `0.18.0`. Check availability before installing.
+With midenup 1.3.0 or later, run `midenup install testnet` for a new
+installation or `midenup update testnet` to upgrade. Check the bundled
+CLI with `miden +testnet client --version`.
+
 Build contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
 Keep the host on the released crate versions above.
 Rebuild and test contracts on the target host even though the package format
@@ -509,8 +511,9 @@ declared in that contract's `[dependencies]` and `[build-dependencies]`.
 Fresh contracts without locks appear in `unverified_contracts`. Run the check
 again after building to verify resolved versions.
 
-Client-only projects and explicit client or network components in the root
-toolchain use the planned network channel target. A Rust client library in the
+The offline checker requires a `0.19.0` pin for client-only projects and root
+toolchains that explicitly request client or network components. It cannot
+resolve the moving `testnet` alias. A Rust client library in the
 host lock alone does not require a separate network toolchain for a contract
 project. The checker compares channel declarations offline. During a build,
 [`MIDENUP_TOOLCHAIN`](https://github.com/0xMiden/midenup/blob/v1.3.0/src/toolchain.rs#L302-L324)
