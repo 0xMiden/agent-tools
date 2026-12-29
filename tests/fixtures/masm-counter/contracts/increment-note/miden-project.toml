@@ -1,0 +1,11 @@
+[package]
+name = "increment-note"
+version = "0.1.0"
+
+[lib]
+path = "increment_note.masm"
+kind = "note"
+namespace = "increment_note"
+
+[dependencies]
+counter-account = { path = "../counter-account", version = "=0.1.0", linkage = "dynamic" }

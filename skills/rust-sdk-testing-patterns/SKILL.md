@@ -76,7 +76,15 @@ The 4th argument is `token_supply: Option<u64>` (an explicit `None` is treated a
 
 ### 4. Build Contracts
 
-Keep contract compilation **out of process**. For the Rust guest examples,
+For the MASM counter, `integration::packages::CounterPackages::build()?`
+assembles both projects in the native host. It adds the storage schema before
+registering the account and linking the note. Run
+`cargo test -p integration --release --locked` from the template root.
+Check the rejected wallet attempt, committed counts 0 → 1 → 2 and note
+nullifiers in `integration/tests/counter_test.rs`.
+
+For Rust guests, keep compilation **out of process**.
+
 `cargo miden build` uses SDK 0.15.0 and compiler 0.11.0, which link against the
 earlier protocol 0.17 and VM 0.35 line. Select channel 0.17.0 for the compiler
 in `miden-toolchain.toml` and keep its dependencies out of the integration crate.
@@ -89,7 +97,11 @@ cannot establish that all dependencies link or the transaction executes.
 
 ### 5. Create Account with Storage
 
-**Storage slot naming convention** (CRITICAL):
+For the MASM counter, keep the explicit slot
+`counter_account::counter_contract::count_map` in sync with the Rust schema.
+Read element zero of the stored word at key `[0, 0, 0, 1]`.
+
+**Rust guest storage slot naming convention**
 ```
 <package_name>::<interface_segment>::<field_name>
 ```
@@ -397,7 +409,7 @@ miden-testing   = "0.19.0"
 rand            = "0.10"    # StdRng / SeedableRng
 ```
 
-The contracts a test builds depend on the guest SDK `miden = "0.15.0"`, built with
+The Rust guest examples depend on the guest SDK `miden = "0.15.0"`, built with
 `cargo-miden` / `midenc` `0.11.0` on the pinned nightly (`nightly-2026-09-01`, target
 `wasm32-wasip2`). See Step 4 for the out-of-process build pattern.
 
@@ -409,7 +421,7 @@ The contracts a test builds depend on the guest SDK `miden = "0.15.0"`, built wi
 - [ ] `AccountBuilder` uses `.account_type(..)`, and no `.storage_mode(..)` and no `.with_auth_component(..)` — auth goes through `.with_component(..)`
 - [ ] Storage slot names follow `<package_name>::<interface_segment>::<field_name>`
 - [ ] Value slots without a schema default are seeded via `InitStorageData::insert_value(StorageValueName::from_slot_name(&slot), ..)`; `StorageValue<Word>` slots get a `Word`, not a bare integer
-- [ ] Contracts are built out of process with `cargo miden build`, not by depending on `cargo-miden`
+- [ ] The MASM host assembles both packages together. Rust guests build separately with `cargo miden build`
 - [ ] Tests use a seeded `rand` 0.10 RNG; live note randomness comes from `client.rng()`
 - [ ] `NoteBuilder::tag(..)` is passed a `u32`
 - [ ] Note-storage felts built with infallible `Felt::from(_u32)` or checked `Felt::new(n)?` for arbitrary `u64` inputs

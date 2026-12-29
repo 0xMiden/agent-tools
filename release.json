@@ -9,6 +9,8 @@
   "rust_client": "0.19.1",
   "node": "0.18.4",
   "vm": "0.36.7",
+  "masm_core": "0.36",
+  "masm_protocol": "0.17.2",
   "package_format": "7.0.0",
   "knowledge_baseline": "7b8d11034b90d7c5f392940826fc9b8eaf445694",
   "migration_source": "https://github.com/0xMiden/rust-sdk/blob/v0.19.1/CHANGELOG.md",

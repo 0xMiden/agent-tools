@@ -22,7 +22,16 @@ Rule of thumb: if the task involves more than one contract or a pattern not cove
 
 This is the single highest-leverage practice for AI-assisted Miden development.
 
-**Build loop**: After every contract edit, run `cargo miden build --release` from the contract directory. In projects with a separate `contracts/rust-toolchain.toml`, `rustup` selects the contract nightly there. Running from the project root with `--manifest-path` still selects the host toolchain. `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
+**MASM counter.** In [project-template](https://github.com/0xMiden/project-template/tree/d179ff9589ba08427fa917d596c4216599731f60),
+read `contracts/{counter-account,increment-note}/miden-project.toml` and
+`integration/src/packages.rs`. The native host supplies MASM core `0.36` and
+protocol `0.17.2` from the locked VM `0.36.7` and protocol `0.19.0` crates.
+After editing either project, run `cargo run --release --locked --bin assemble`
+at the workspace root. The host writes both packages to `contracts/target/`.
+Run `cargo test -p integration --release --locked` for MockChain. This build
+needs no guest SDK, `cargo-miden` or `miden-toolchain.toml`.
+
+**Rust guest build loop.** After a Rust guest edit, run `cargo miden build --release` from the contract directory. In projects with a separate `contracts/rust-toolchain.toml`, `rustup` selects the contract nightly there. Running from the project root with `--manifest-path` still selects the host toolchain. `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
 1. Read the error message
 2. Translate obvious SDK/compiler errors first:
    - `.as_u64()` -> `.as_canonical_u64()`
@@ -109,7 +118,7 @@ The [Rust client release](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19
 adds guarded multisig tracking and updates SQLite. It also includes
 `miden-web3signer-authenticator` and `miden-client-integration-tests` at 0.19.1.
 
-For contract builds, set the `[toolchain]` channel in `miden-toolchain.toml`
+For Rust guest builds, set the `[toolchain]` channel in `miden-toolchain.toml`
 to `0.17.0` for `midenc` and `cargo-miden` 0.11.0. Keep `miden` 0.15.0 in
 the contract crates and the v0.19 dependencies in the host workspace.
 The [guest compiler lock](https://github.com/0xMiden/compiler/blob/sdk/v0.15.0/Cargo.lock)
