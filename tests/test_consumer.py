@@ -322,6 +322,64 @@ class ConsumerAcceptance(unittest.TestCase):
         write_lock(lock, guest)
         self.assertEqual(self.check(profile='rust')['unverified_contracts'], [])
 
+    def masm_host(self, direct=True):
+        lock = self.project / 'Cargo.lock'
+        write_lock(lock, {'miden-client': '0.19.1', 'miden-protocol': '0.19.0',
+                          'miden-core': '0.36.7', 'miden-assembly': '0.36.7'})
+        with lock.open('a') as f:
+            f.write('[[package]]\nname = "host"\nversion = "0.1.0"\ndependencies = ["miden-assembly"]\n')
+            if not direct:
+                f.write('source = "registry+https://example.invalid/index"\n')
+        for name in ('account', 'note'):
+            directory = self.project / 'contracts' / name
+            directory.mkdir(parents=True)
+            (directory / 'miden-project.toml').write_text('[lib]\npath = "main.masm"\n')
+            (directory / 'main.masm').write_text('pub proc run()\n    push.1\nend\n')
+        return self.project / 'contracts/note'
+
+    def test_native_masm_uses_the_host_without_a_guest_compiler(self):
+        note = self.masm_host()
+        result = self.check(profile='rust')
+        self.assertIsNone(result['toolchain'])
+        self.assertEqual(result['masm_manifests'], ['contracts/account/miden-project.toml',
+                                                    'contracts/note/miden-project.toml'])
+        self.assertFalse(result['assembly_execution_verified'])
+        write_lock(note / 'Cargo.lock', {'miden': '0.14.0'})
+        self.assertEqual(self.check(profile='rust'), result)
+        (note / 'Cargo.toml').write_text('[dependencies]\nmiden = "0.15.0"\n')
+        with self.assertRaisesRegex(ValueError, 'Cargo version mismatch for miden '):
+            self.check(profile='rust')
+
+    def test_native_masm_requires_locked_assembler_and_source(self):
+        note = self.masm_host()
+        lock = self.project / 'Cargo.lock'
+        original = lock.read_text()
+        lock.write_text(original.replace('name = "miden-assembly"', 'name = "other"'))
+        with self.assertRaisesRegex(ValueError, 'miden-assembly'):
+            self.check(profile='rust')
+        lock.write_text(original)
+        (note / 'main.masm').unlink()
+        with self.assertRaisesRegex(ValueError, 'main.masm'):
+            self.check(profile='rust')
+
+    def test_native_masm_preserves_explicit_pins_and_rust_guests(self):
+        note = self.masm_host()
+        pin = self.project / 'miden-toolchain.toml'
+        pin.write_text('[toolchain]\nchannel = "beta"\n')
+        with self.assertRaisesRegex(ValueError, 'client and network tools'):
+            self.check(profile='rust')
+        pin.unlink()
+        (note / 'Cargo.toml').write_text('[dependencies]\nmiden = "0.15.0"\n')
+        with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
+            self.check(profile='rust')
+
+    def test_transitive_assembler_and_masm_examples_do_not_exempt_a_client(self):
+        self.masm_host(direct=False)
+        with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
+            self.check(profile='rust')
+        (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')
+        self.assertNotIn('masm_manifests', self.check(profile='rust'))
+
     def test_rust_tuple_mismatch_fails(self):
         (self.project / 'Cargo.lock').write_text('version = 4\n\n[[package]]\nname = "miden-client"\nversion = "0.16.4"\n')
         (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')

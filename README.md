@@ -16,7 +16,7 @@ upstream lockfiles and package compatibility.
 | Layer | Reference version |
 |---|---|
 | [midenup channel](https://0xmiden.github.io/midenup/v3/manifest.json) and bundled CLI | `0.19.0` |
-| Contract build channel in `miden-toolchain.toml` | `0.17.0` |
+| Rust guest build channel in `miden-toolchain.toml` | `0.17.0` |
 | [Protocol, standards, testing](https://github.com/0xMiden/protocol/releases/tag/v0.19.0) | `0.19.0` |
 | [Rust client, SQLite store and standalone CLI](https://github.com/0xMiden/rust-sdk/releases/tag/v0.19.1) | `0.19.1` |
 | Node and remote prover | `0.18.4` |
@@ -30,7 +30,7 @@ bundled CLI with `miden +0.19.0 client --version`.
 To follow Testnet, run `midenup install testnet` for a new installation
 or `midenup update testnet` to upgrade.
 
-Build contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
+Build Rust guest contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
 Keep the host on the released crate versions above.
 Rebuild and test contracts on the target host even though the package format
 remains `7.0.0`. See [rust-client-patterns](skills/rust-client-patterns/SKILL.md)
@@ -506,7 +506,14 @@ versions or package-manager formats require separate validation, not an automati
 version bump or a claim that they are incompatible with Miden.
 
 The Rust profile checks the root `Cargo.lock` against the host versions.
-In `project-template`, each `contracts/*` directory with both `Cargo.toml` and
+In the [MASM counter](https://github.com/0xMiden/project-template),
+a local crate depends directly on `miden-assembly`. The checker verifies that
+the local `.masm` files declared by `[lib].path` in `contracts/*/miden-project.toml`
+exist and are nonempty. It ignores a leftover guest lock in a native package
+without `Cargo.toml`. With no Rust guests or explicit pin, `toolchain` is null.
+Run the assembler and MockChain tests separately to verify linking and execution.
+
+For Rust guests, each `contracts/*` directory with both `Cargo.toml` and
 `miden-project.toml` uses its nearest `miden-toolchain.toml`, searching up to
 the project root. Each existing guest lock must contain the checked crates
 declared in that contract's `[dependencies]` and `[build-dependencies]`.
