@@ -1,4 +1,0 @@
-# Fixture only. No assembly or execution.
-pub proc get_count() -> felt
-    push.0
-end

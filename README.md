@@ -30,11 +30,6 @@ bundled CLI with `miden +0.19.0 client --version`.
 To follow Testnet, run `midenup install testnet` for a new installation
 or `midenup update testnet` to upgrade.
 
-The [MASM counter](https://github.com/0xMiden/project-template/tree/d179ff9589ba08427fa917d596c4216599731f60)
-uses the native Rust host to assemble both packages. From the template root run
-`cargo run --release --locked --bin assemble`, then
-`cargo test -p integration --release --locked` for MockChain.
-
 Build Rust guest contracts with `midenc` and `cargo-miden` at `0.11.0` from channel `0.17.0`.
 Keep the host on the released crate versions above.
 Rebuild and test contracts on the target host even though the package format
@@ -511,24 +506,18 @@ versions or package-manager formats require separate validation, not an automati
 version bump or a claim that they are incompatible with Miden.
 
 The Rust profile checks the root `Cargo.lock` against the host versions.
-For the native MASM counter, pass the `project-template` root. The checker
-requires the locked client, protocol, core, assembler, core library, package
-registry and MAST package crates. It checks both `miden-project.toml` files
-under `contracts/counter-account` and `contracts/increment-note`, their
-package names, versions, library kinds, namespaces, nonempty source files
-and dynamic dependencies. The account declares MASM core `0.36` and protocol
-`0.17.2` inside the locked crates. The note pins the local account version.
-
-The result lists both paths in `masm_manifests`. With no Rust guests or root
-`miden-toolchain.toml`, `toolchain` is null. Any root pin is still checked.
-`assembly_execution_verified` stays false. Run the assembler and MockChain
-tests separately to verify linking and execution.
+In the [MASM counter](https://github.com/0xMiden/project-template),
+a local crate depends directly on `miden-assembly`. The checker verifies that
+the local `.masm` files declared by `[lib].path` in `contracts/*/miden-project.toml`
+exist and are nonempty. It ignores a leftover guest lock in a native package
+without `Cargo.toml`. With no Rust guests or explicit pin, `toolchain` is null.
+Run the assembler and MockChain tests separately to verify linking and execution.
 
 For Rust guests, each `contracts/*` directory with both `Cargo.toml` and
 `miden-project.toml` uses its nearest `miden-toolchain.toml`, searching up to
 the project root. Each existing guest lock must contain the checked crates
 declared in that contract's `[dependencies]` and `[build-dependencies]`.
-Fresh Rust guests without locks appear in `unverified_contracts`. Run the check
+Fresh contracts without locks appear in `unverified_contracts`. Run the check
 again after building to verify resolved versions.
 
 The offline checker requires a `0.19.0` pin for client-only projects and root

@@ -22,7 +22,7 @@ def digest(data):
 
 def catalog():
     release = json.loads((ROOT / 'release.json').read_text())
-    required = ('miden', 'toolchain', 'toolchain_status', 'contract_toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'node', 'vm', 'masm_core', 'masm_protocol', 'package_format', 'knowledge_baseline', 'migration_source')
+    required = ('miden', 'toolchain', 'toolchain_status', 'contract_toolchain', 'contract_sdk', 'compiler', 'protocol', 'rust_client', 'node', 'vm', 'package_format', 'knowledge_baseline', 'migration_source')
     if not isinstance(release, dict) or any(not isinstance(release.get(key), str) or not release[key].strip() for key in required):
         raise ValueError('Invalid release.json: required release versions and source identifiers must be nonempty strings.')
     docs = release.get('docs')
@@ -111,8 +111,6 @@ def context(data, entries, agent):
         docs_target += f" Publication pending. Last published stable docs: {docs['last_published']['version']}."
     lines = [START, '## Miden agent context',
              f"Knowledge target: Miden {release['miden']} with protocol {release['protocol']}, Rust client {release['rust_client']}, node {release['node']} and VM {release['vm']}.",
-             'For the MASM counter, read both contracts/*/miden-project.toml files and integration/src/packages.rs. '
-             'Assemble both packages with `cargo run --release --locked --bin assemble` from the workspace root. No miden-toolchain.toml is needed.',
              f"Use channel {release['contract_toolchain']} for Rust guest contracts (guest SDK {release['contract_sdk']}, compiler {release['compiler']}). "
              f"Use midenup channel {release['toolchain']} ({release['toolchain_status']}) for client and network tools. "
              f"Check the bundled CLI with `miden +{release['toolchain']} client --version`. Test packages in MockChain.",
@@ -233,10 +231,14 @@ def read_required(path, label):
     return path.read_text()
 
 
-def locked_rust_versions(path, expected, release):
+def locked_packages(path):
     packages = tomllib.loads(read_required(path, 'Cargo.lock')).get('package', [])
     if not isinstance(packages, list) or any(not isinstance(pkg, dict) or not isinstance(pkg.get('name'), str) for pkg in packages):
         raise ValueError(f'Invalid package list in {path}.')
+    return packages
+
+
+def locked_rust_versions(path, packages, expected, release):
     versions = {}
     for package in packages:
         name = package.get('name')
@@ -256,61 +258,35 @@ def guest_dependencies(manifest):
             for name, spec in cargo.get(section, {}).items()}
 
 
-def check_masm_library(project, path, kind, namespace, filename, dependencies):
-    safe_path(project, path)
-    try:
-        manifest = tomllib.loads(read_required(path, 'MASM manifest'))
-    except tomllib.TOMLDecodeError as error:
-        raise ValueError(f'Invalid MASM manifest {path}: {error}') from error
-    name = path.parent.name
-    package = manifest.get('package')
-    number = r'(?:0|[1-9][0-9]*)'
-    if (not isinstance(package, dict) or package.get('name') != name
-            or not isinstance(package.get('version'), str) or not re.fullmatch(rf'{number}\.{number}\.{number}', package['version'])):
-        raise ValueError(f'Invalid [package] in {path}. Expected {name} and a release version.')
-    lib = manifest.get('lib')
-    if (not isinstance(lib, dict) or lib.get('kind') != kind
-            or lib.get('namespace') != namespace or lib.get('path') != filename):
-        raise ValueError(f'Invalid [lib] in {path}. Expected {kind} {namespace} at {filename}.')
-    source = path.with_name(filename)
-    safe_path(project, source)
-    if not source.is_file() or not source.stat().st_size:
-        raise ValueError(f'Missing or empty MASM source: {source}. Restore both counter projects.')
-    declared = manifest.get('dependencies')
-    for dependency, spec in dependencies.items():
-        if not isinstance(declared, dict) or declared.get(dependency) != spec:
-            raise ValueError(f'Invalid {dependency} dependency in {path}. Expected {spec}.')
-    return package['version']
-
-
-def masm_counter_manifests(project, release):
-    # Legacy Rust guests can use the same names, but have their own Cargo manifests.
-    account = project / 'contracts/counter-account/miden-project.toml'
-    note = project / 'contracts/increment-note/miden-project.toml'
-    # A single unrelated MASM example must not turn a client into a counter project.
-    paired = account.is_file() and note.is_file()
-
-    def native(path, source):
-        return not path.with_name('Cargo.toml').is_file() and (paired or path.with_name(source).is_file())
-
-    if not (native(account, 'counter_account.masm') or native(note, 'increment_note.masm')):
-        return []
-
-    # The host supplies MASM libraries whose versions differ from their Cargo crates.
-    version = check_masm_library(project, account, 'account-component', 'counter_account::counter_contract',
-                                 'counter_account.masm', {
-                                     'miden-core': {'version': release['masm_core'], 'linkage': 'dynamic'},
-                                     'miden-protocol': {'version': release['masm_protocol'], 'linkage': 'dynamic'},
-                                 })
-    check_masm_library(project, note, 'note', 'increment_note', 'increment_note.masm', {
-        'counter-account': {'path': '../counter-account', 'version': '=' + version, 'linkage': 'dynamic'},
-    })
-    return [path.relative_to(project).as_posix() for path in (account, note)]
+def contract_projects(project, packages):
+    # Rust clients can pull the assembler in transitively.
+    assembles = any('source' not in p and isinstance(p.get('dependencies'), list)
+                    and 'miden-assembly' in p['dependencies'] for p in packages)
+    guests, masm = set(), []
+    for manifest in sorted(project.glob('contracts/*/miden-project.toml')):
+        if manifest.with_name('Cargo.toml').is_file():
+            guests.add(manifest.parent)
+            continue
+        if not assembles:
+            continue
+        safe_path(project, manifest)
+        lib = tomllib.loads(read_required(manifest, 'Miden manifest')).get('lib')
+        path = lib.get('path') if isinstance(lib, dict) else None
+        if not isinstance(path, str) or not path.endswith('.masm'):
+            continue
+        if Path(path).is_absolute() or '..' in Path(path).parts:
+            raise ValueError(f'Expected a local MASM source in {manifest}.')
+        source = manifest.parent / path
+        safe_path(project, source)
+        if not source.is_file() or not source.stat().st_size:
+            raise ValueError(f'Missing or empty MASM source: {source}.')
+        masm.append(manifest)
+    return guests, masm
 
 
 def rust_toolchain(project, contracts, root_guest, release, masm):
     root = project / 'miden-toolchain.toml'
-    if masm and not contracts and not root_guest and not root.exists() and not root.is_symlink():
+    if masm and not contracts and not root_guest and not os.path.lexists(root):
         return None
     shared = project / 'contracts' / root.name
     # midenup searches upwards from the build directory. Stop at the project boundary.
@@ -329,8 +305,7 @@ def rust_toolchain(project, contracts, root_guest, release, masm):
             raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["contract_toolchain"]} for contract compilation.')
         # A host library dependency alone does not request the network CLI.
         network = {'client', 'node', 'remote-prover', 'validator'}.intersection(components)
-        host_pin = not contract_pins or (masm and root not in contract_pins)
-        if path == root and (host_pin or network) and channel != release['toolchain']:
+        if path == root and (not contract_pins or network) and channel != release['toolchain']:
             raise ValueError(f'Miden toolchain channel mismatch in {path}; expected {release["toolchain"]} for client and network tools.')
     return release['contract_toolchain'] if contract_pins else release['toolchain']
 
@@ -382,26 +357,25 @@ def check_consumer(project, data, profile, docs_version, docs_channel, agent='co
                     'miden-node-proto-build': 'node',
                     'miden-protocol': 'protocol', 'miden-standards': 'protocol', 'miden-testing': 'protocol',
                     'miden-core': 'vm', 'miden-assembly': 'vm', 'miden-mast-package': 'vm'}
-        masm = masm_counter_manifests(project, release)
+        root_lock = project / 'Cargo.lock'
+        packages = locked_packages(root_lock)
+        contracts, masm = contract_projects(project, packages)
         if masm:
             expected.update({'miden-core-lib': 'vm', 'miden-package-registry': 'vm'})
-        versions = locked_rust_versions(project / 'Cargo.lock', expected, release)
-        if masm:
-            host = {'miden-client', 'miden-protocol', 'miden-core', 'miden-assembly',
-                    'miden-core-lib', 'miden-package-registry', 'miden-mast-package'}
-            missing = host - versions.keys()
-            if missing:
-                raise ValueError(f'Cargo.lock lacks native MASM host packages: {", ".join(sorted(missing))}. Restore the host lock.')
-            result.update(masm_manifests=masm, assembly_execution_verified=False)
+        versions = locked_rust_versions(root_lock, packages, expected, release)
         if not {'miden-protocol', 'miden-core'} <= versions.keys() or not {'miden', 'miden-client'} & versions.keys():
             raise ValueError('Cargo.lock lacks a complete Miden guest/host, protocol and VM tuple. Generate it with the project package manager.')
+        if masm:
+            if 'miden-assembly' not in versions:
+                raise ValueError('Cargo.lock lacks miden-assembly. Restore the native host lockfile.')
+            result.update(masm_manifests=[p.relative_to(project).as_posix() for p in masm],
+                          assembly_execution_verified=False)
         root_guest = not guest.keys().isdisjoint(versions)
-        # Fresh template contracts have both manifests but no lock until the first build.
-        contracts = {path.parent for path in project.glob('contracts/*/miden-project.toml')
-                     if path.with_name('Cargo.toml').is_file()}
         # Contract workspaces resolve their own protocol and VM through the guest SDK.
         for lock in sorted(project.glob('contracts/*/Cargo.lock')):
-            locked = locked_rust_versions(lock, guest, release)
+            if lock.with_name('miden-project.toml') in masm:
+                continue  # An ignored lock may remain after a Rust guest moves to MASM.
+            locked = locked_rust_versions(lock, locked_packages(lock), guest, release)
             manifest = lock.with_name('Cargo.toml')
             if manifest.is_file():
                 missing = (guest_dependencies(manifest) & guest.keys()) - locked.keys()

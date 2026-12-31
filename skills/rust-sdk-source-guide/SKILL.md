@@ -22,16 +22,11 @@ Rule of thumb: if the task involves more than one contract or a pattern not cove
 
 This is the single highest-leverage practice for AI-assisted Miden development.
 
-**MASM counter.** In [project-template](https://github.com/0xMiden/project-template/tree/d179ff9589ba08427fa917d596c4216599731f60),
-read `contracts/{counter-account,increment-note}/miden-project.toml` and
-`integration/src/packages.rs`. The native host supplies MASM core `0.36` and
-protocol `0.17.2` from the locked VM `0.36.7` and protocol `0.19.0` crates.
-After editing either project, run `cargo run --release --locked --bin assemble`
-at the workspace root. The host writes both packages to `contracts/target/`.
-Run `cargo test -p integration --release --locked` for MockChain. This build
-needs no guest SDK, `cargo-miden` or `miden-toolchain.toml`.
+**Native MASM.** In [project-template](https://github.com/0xMiden/project-template),
+run `cargo run --release --locked --bin assemble` from the workspace root.
+The Rust host assembles both packages without a guest compiler.
 
-**Rust guest build loop.** After a Rust guest edit, run `cargo miden build --release` from the contract directory. In projects with a separate `contracts/rust-toolchain.toml`, `rustup` selects the contract nightly there. Running from the project root with `--manifest-path` still selects the host toolchain. `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
+**Rust guests.** After every contract edit, run `cargo miden build --release` from the contract directory. In projects with a separate `contracts/rust-toolchain.toml`, `rustup` selects the contract nightly there. Running from the project root with `--manifest-path` still selects the host toolchain. `cargo miden` has three subcommands — `new`, `build`, `test` — and `build` forwards its arguments to `midenc`'s compiler parser, so `--manifest-path` and the profile flags (`--release` / `--debug`) are understood. The output is a `.masp` package written under `<target_dir>/<profile>/`. If your project has a build hook configured, it may run this automatically. If the build fails:
 1. Read the error message
 2. Translate obvious SDK/compiler errors first:
    - `.as_u64()` -> `.as_canonical_u64()`

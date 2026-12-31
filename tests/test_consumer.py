@@ -2,9 +2,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import shutil
 import tempfile
-import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -324,149 +322,63 @@ class ConsumerAcceptance(unittest.TestCase):
         write_lock(lock, guest)
         self.assertEqual(self.check(profile='rust')['unverified_contracts'], [])
 
-    def masm_counter(self):
-        shutil.copytree(ROOT / 'tests/fixtures/masm-counter', self.project, dirs_exist_ok=True)
-        return tuple(self.project / 'contracts' / name / 'miden-project.toml'
-                     for name in ('counter-account', 'increment-note'))
+    def masm_host(self, direct=True):
+        lock = self.project / 'Cargo.lock'
+        write_lock(lock, {'miden-client': '0.19.1', 'miden-protocol': '0.19.0',
+                          'miden-core': '0.36.7', 'miden-assembly': '0.36.7'})
+        with lock.open('a') as f:
+            f.write('[[package]]\nname = "host"\nversion = "0.1.0"\ndependencies = ["miden-assembly"]\n')
+            if not direct:
+                f.write('source = "registry+https://example.invalid/index"\n')
+        for name in ('account', 'note'):
+            directory = self.project / 'contracts' / name
+            directory.mkdir(parents=True)
+            (directory / 'miden-project.toml').write_text('[lib]\npath = "main.masm"\n')
+            (directory / 'main.masm').write_text('pub proc run()\n    push.1\nend\n')
+        return self.project / 'contracts/note'
 
-    def test_native_masm_counter_needs_no_guest_toolchain(self):
-        account, note = self.masm_counter()
+    def test_native_masm_uses_the_host_without_a_guest_compiler(self):
+        note = self.masm_host()
         result = self.check(profile='rust')
         self.assertIsNone(result['toolchain'])
-        self.assertEqual(result['masm_manifests'], [p.relative_to(self.project).as_posix() for p in (account, note)])
-        self.assertEqual(result['unverified_contracts'], [])
-        self.assertEqual(result['packages']['miden-protocol'], '0.19.0')
-        self.assertEqual(result['packages']['miden-assembly'], '0.36.7')
-        self.assertFalse(result['compiler_execution_verified'])
+        self.assertEqual(result['masm_manifests'], ['contracts/account/miden-project.toml',
+                                                    'contracts/note/miden-project.toml'])
         self.assertFalse(result['assembly_execution_verified'])
-        self.assertFalse(result['docs_live_verified'])
-        self.assertFalse((self.project / 'miden-toolchain.toml').exists())
-        self.assertTrue(self.check()['valid'])  # Web validation is independent.
+        write_lock(note / 'Cargo.lock', {'miden': '0.14.0'})
+        self.assertEqual(self.check(profile='rust'), result)
+        (note / 'Cargo.toml').write_text('[dependencies]\nmiden = "0.15.0"\n')
+        with self.assertRaisesRegex(ValueError, 'Cargo version mismatch for miden '):
+            self.check(profile='rust')
 
-    def test_masm_requires_both_manifests_and_local_sources_even_with_a_network_pin(self):
-        account, note = self.masm_counter()
-        (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')
-        self.assertEqual(self.check(profile='rust')['toolchain'], '0.19.0')
-        for path in (account, note, account.with_name('counter_account.masm'), note.with_name('increment_note.masm')):
-            with self.subTest(path=path):
-                contents = path.read_bytes()
-                path.unlink()
-                with self.assertRaisesRegex(ValueError, path.name):
-                    self.check(profile='rust')
-                path.write_bytes(contents)
-
-    def test_masm_rejects_bad_metadata_and_unlinked_note(self):
-        account, note = self.masm_counter()
-        for path, old, new in [
-            (account, '[package]', '[package'),
-            (account, '[lib]', '[[lib]]'),
-            (account, 'account-component', 'note'),
-            (account, 'counter_account::counter_contract', 'unrelated'),
-            (account, '0.36', '0.35'),
-            (account, '0.17.2', '0.19.0'),  # MASM library differs from the Rust crate.
-            (account, 'dynamic', 'static'),
-            (note, 'increment-note', 'wrong-name'),
-            (note, 'kind = "note"', 'kind = "account-component"'),
-            (note, 'increment_note.masm', '../counter-account/counter_account.masm'),
-            (note, '../counter-account', '../other'),
-            (note, '=0.1.0', '=0.1.1'),
-            (note, 'dynamic', 'static'),
-            (note, '[dependencies]', '[other]'),
-        ]:
-            with self.subTest(path=path, old=old, new=new):
-                original = path.read_text()
-                self.assertIn(old, original)
-                path.write_text(original.replace(old, new))
-                with self.assertRaisesRegex(ValueError, path.parent.name):
-                    self.check(profile='rust')
-                path.write_text(original)
-
-    def test_masm_release_versions_and_exact_account_dependency(self):
-        account, note = self.masm_counter()
-        original = note.read_text()
-        for version in ('00.1.0', '0.01.0', '0.1.00', '０.1.0', '0.1'):
-            with self.subTest(version=version):
-                note.write_text(original.replace('0.1.0', version, 1))
-                with self.assertRaisesRegex(ValueError, 'increment-note'):
-                    self.check(profile='rust')
-        account.write_text(account.read_text().replace('0.1.0', '1.20.3'))
-        note.write_text(original.replace('=0.1.0', '=1.20.3'))
-        self.assertTrue(self.check(profile='rust')['valid'])
-
-    def test_masm_still_requires_the_locked_native_host(self):
-        self.masm_counter()
+    def test_native_masm_requires_locked_assembler_and_source(self):
+        note = self.masm_host()
         lock = self.project / 'Cargo.lock'
-        host = {pkg['name']: pkg['version'] for pkg in tomllib.loads(lock.read_text())['package']}
-        for name in host:
-            for replacement in (None, '0.0.1'):
-                with self.subTest(crate=name, replacement=replacement):
-                    packages = host.copy()
-                    if replacement is None:
-                        del packages[name]
-                    else:
-                        packages[name] = replacement
-                    write_lock(lock, packages)
-                    with self.assertRaisesRegex(ValueError, name):
-                        self.check(profile='rust')
+        original = lock.read_text()
+        lock.write_text(original.replace('name = "miden-assembly"', 'name = "other"'))
+        with self.assertRaisesRegex(ValueError, 'miden-assembly'):
+            self.check(profile='rust')
+        lock.write_text(original)
+        (note / 'main.masm').unlink()
+        with self.assertRaisesRegex(ValueError, 'main.masm'):
+            self.check(profile='rust')
 
-    def test_masm_does_not_waive_client_or_guest_toolchain_checks(self):
-        self.masm_counter()
+    def test_native_masm_preserves_explicit_pins_and_rust_guests(self):
+        note = self.masm_host()
         pin = self.project / 'miden-toolchain.toml'
-        pin.write_text('[toolchain]\nchannel = "beta"\ncomponents = ["client"]\n')
-        with self.assertRaisesRegex(ValueError, 'client and network tools'):
-            self.check(profile='rust')
-        pin.unlink()
-        guest = self.project / 'contracts/extra'
-        guest.mkdir()
-        (guest / 'Cargo.toml').write_text('[dependencies]\nmiden = "0.15.0"\n')
-        (guest / 'miden-project.toml').write_text('[package]\nname = "extra"\n')
-        with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
-            self.check(profile='rust')
-        pin.write_text('[toolchain]\nchannel = "0.17.0"\n')
-        self.assertEqual(self.check(profile='rust')['unverified_contracts'], ['contracts/extra'])
-
-        # A guest with its own compiler pin leaves the root pin for the host.
-        (guest / pin.name).write_text(pin.read_text())
         pin.write_text('[toolchain]\nchannel = "beta"\n')
         with self.assertRaisesRegex(ValueError, 'client and network tools'):
             self.check(profile='rust')
-        pin.write_text('[toolchain]\nchannel = "0.19.0"\n')
-        self.assertEqual(self.check(profile='rust')['toolchain'], '0.17.0')
-
-    def test_masm_cannot_hide_root_guest_dependencies(self):
-        self.masm_counter()
-        lock = self.project / 'Cargo.lock'
-        with lock.open('a') as stream:
-            stream.write('\n[[package]]\nname = "miden"\nversion = "0.15.0"\n')
+        pin.unlink()
+        (note / 'Cargo.toml').write_text('[dependencies]\nmiden = "0.15.0"\n')
         with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
             self.check(profile='rust')
 
-    def test_masm_rejects_empty_or_symlinked_source(self):
-        account, note = self.masm_counter()
-        source = note.with_name('increment_note.masm')
-        source.write_text('')
-        with self.assertRaisesRegex(ValueError, 'increment_note.masm'):
+    def test_transitive_assembler_and_masm_examples_do_not_exempt_a_client(self):
+        self.masm_host(direct=False)
+        with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
             self.check(profile='rust')
-        source.unlink()
-        source.symlink_to(account.with_name('counter_account.masm'))
-        with self.assertRaisesRegex(ValueError, 'symlink'):
-            self.check(profile='rust')
-
-    def test_unrelated_masm_file_does_not_select_counter_template(self):
-        write_lock(self.project / 'Cargo.lock', {'miden-client': '0.19.1', 'miden-protocol': '0.19.0',
-                                                 'miden-core': '0.36.7'})
         (self.project / 'miden-toolchain.toml').write_text('[toolchain]\nchannel = "0.19.0"\n')
-        expected = self.check(profile='rust')
-        directory = self.project / 'contracts/counter-account'
-        directory.mkdir(parents=True)
-        (directory / 'example.masm').write_text('# unrelated to the counter template\n')
-        self.assertEqual(self.check(profile='rust'), expected)
-
-    def test_client_only_still_requires_a_toolchain(self):
-        write_lock(self.project / 'Cargo.lock', {'miden-client': '0.19.1', 'miden-protocol': '0.19.0',
-                                                 'miden-core': '0.36.7'})
-        with self.assertRaisesRegex(ValueError, 'Missing miden-toolchain'):
-            self.check(profile='rust')
+        self.assertNotIn('masm_manifests', self.check(profile='rust'))
 
     def test_rust_tuple_mismatch_fails(self):
         (self.project / 'Cargo.lock').write_text('version = 4\n\n[[package]]\nname = "miden-client"\nversion = "0.16.4"\n')
